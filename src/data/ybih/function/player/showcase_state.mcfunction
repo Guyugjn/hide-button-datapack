@@ -9,13 +9,9 @@
 # 原游戏模式照 join_game 那套记下来，showcase_end 才能还原成他本来的模式。
 # 只记一次（未带标记时），免得第二轮把已经切成的 spectator 记进去，收尾就还原不回去
 
-execute unless entity @s[tag=ybih_show_nv] unless entity @s[gamemode=spectator] run tag @s remove ybih_gm_survival
-execute unless entity @s[tag=ybih_show_nv] unless entity @s[gamemode=spectator] run tag @s remove ybih_gm_creative
-execute unless entity @s[tag=ybih_show_nv] unless entity @s[gamemode=spectator] run tag @s remove ybih_gm_adventure
-execute unless entity @s[tag=ybih_show_nv] if entity @s[gamemode=survival] run tag @s add ybih_gm_survival
-execute unless entity @s[tag=ybih_show_nv] if entity @s[gamemode=creative] run tag @s add ybih_gm_creative
-execute unless entity @s[tag=ybih_show_nv] if entity @s[gamemode=adventure] run tag @s add ybih_gm_adventure
+execute if entity @s[tag=!ybih_show_nv,tag=!ybih_player,tag=!ybih_spec_once,gamemode=!spectator] run function ybih:player/record_gamemode
 
 execute unless entity @s[tag=ybih_show_nv] run gamemode spectator @s
 execute unless entity @s[tag=ybih_show_nv] run effect give @s minecraft:night_vision 999999 0 true
+execute unless entity @s[tag=ybih_show_nv] run scoreboard players operation @s ybih.show_epoch = #show_epoch ybih.config
 execute unless entity @s[tag=ybih_show_nv] run tag @s add ybih_show_nv

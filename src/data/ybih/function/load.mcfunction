@@ -19,6 +19,10 @@ scoreboard objectives add ybih.used_bid dummy
 scoreboard objectives add ybih.bid dummy
 scoreboard objectives add ybih.era dummy
 scoreboard objectives add ybih.t_epoch dummy
+scoreboard objectives add ybih.buff_epoch dummy
+scoreboard objectives add ybih.show_epoch dummy
+scoreboard objectives add ybih.glow_bid dummy
+scoreboard objectives add ybih.spec_era dummy
 scoreboard objectives add ybih.vote dummy
 scoreboard objectives add ybih.v_seen dummy
 scoreboard objectives add ybih.v_tick dummy
@@ -78,7 +82,7 @@ scoreboard objectives setdisplay sidebar ybih.board
 scoreboard objectives modify ybih.board displayname {{TXT_S}}分数{{TXT_E}}
 
 # 只有首次加载才写默认配置；之后 reload 保留在书里改过的设置
-execute unless score #prep_time ybih.config matches 1.. run function ybih:config/apply
+execute unless score #prep_time ybih.config matches 1.. run function ybih:config/apply_values
 
 function ybih:config/defaults
 function ybih:game/reload_cleanup

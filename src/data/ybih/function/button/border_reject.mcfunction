@@ -4,4 +4,4 @@
 tellraw @s {{TXT_S}}太贴着边界了，按钮已退回，往里挪一点再放{{TXT_M}}red{{TXT_E}}
 playsound minecraft:block.note_block.bass player @s ~ ~ ~ 1 0.8
 function ybih:button/refund_pending
-execute as @e[tag=ybih_pending] run function ybih:button/retract_pending
+execute as @e[tag=ybih_pending_pick] run function ybih:button/retract_pending

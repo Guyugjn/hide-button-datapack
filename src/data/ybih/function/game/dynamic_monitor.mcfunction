@@ -1,4 +1,4 @@
-# ybih:game/dynamic_monitor —— 在线名单或取分变化时复核收官
+# ybih:game/dynamic_monitor —— 在线名单变化或周期校验时重算，逐刻检查收官
 # 只在搜寻阶段调用；每局首次进入搜寻也必须先扫描。
 
 scoreboard players remove #dyn_timer ybih.config 1

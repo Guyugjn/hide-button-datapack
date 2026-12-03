@@ -6,8 +6,9 @@
 # 在线就当场扣分置位；不在线则把编号记进欠账位图，等他重连时由 player/on_join 补还。
 # 编号为 0（没人轮到时）匹配不上任何玩家 —— ybih.id 从 1 起分配
 
-execute if entity @e[tag=ybih_pending] run tellraw @a {{TXT_S}}[藏匿超时] 按钮没有确认，扣 1 分{{TXT_M}}yellow{{TXT_E}}
-execute unless entity @e[tag=ybih_pending] run tellraw @a {{TXT_S}}[藏匿超时] 该玩家没有放按钮，扣 1 分{{TXT_M}}yellow{{TXT_E}}
+function ybih:button/pick_pending
+execute if entity @e[tag=ybih_pending_pick] run tellraw @a {{TXT_S}}[藏匿超时] 按钮没有确认，扣 1 分{{TXT_M}}yellow{{TXT_E}}
+execute unless entity @e[tag=ybih_pending_pick] run tellraw @a {{TXT_S}}[藏匿超时] 该玩家没有确认有效按钮，扣 1 分{{TXT_M}}yellow{{TXT_E}}
 
 # 先探一遍目标在不在线。@a 只遍历在线玩家，探不到就说明他掉线了
 scoreboard players set #hide_found ybih.config 0
@@ -35,8 +36,9 @@ execute if score #hide_found ybih.config matches 0 run scoreboard players operat
 execute if score #hide_found ybih.config matches 0 run function ybih:game/owed_bit
 execute if score #hide_found ybih.config matches 0 if score #owed_bit ybih.config matches 1.. run scoreboard players operation #owed ybih.config += #owed_bit ybih.config
 
-execute as @a[tag=ybih_current] run clear @s #minecraft:buttons
-execute as @e[tag=ybih_pending] run function ybih:button/retract_pending
+execute as @a[tag=ybih_current,tag=ybih_player] if score @s ybih.id = #hide_id ybih.config if score @s ybih.era = #era ybih.config run clear @s #minecraft:buttons
+execute as @e[tag=ybih_pending] if score @s ybih.era = #era ybih.config if score @s ybih.t_epoch = #round ybih.config if score @s ybih.owner_id = #hide_id ybih.config run function ybih:button/retract_pending
+tag @e[tag=ybih_pending_pick] remove ybih_pending_pick
 
 execute if score #mode ybih.config matches 1 run function ybih:game/turn_advance
 execute if score #mode ybih.config matches 2 run function ybih:game/turn_timeout_mode2

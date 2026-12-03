@@ -4,4 +4,5 @@
 
 effect give @s minecraft:resistance 999999 4 true
 effect give @s minecraft:saturation 999999 4 true
+scoreboard players operation @s ybih.buff_epoch = #buff_epoch ybih.config
 tag @s add ybih_buffed

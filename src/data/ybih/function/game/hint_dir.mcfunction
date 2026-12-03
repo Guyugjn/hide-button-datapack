@@ -25,10 +25,7 @@ execute store result score #hd_pz ybih.config run data get entity @s Pos[2]
 # 所以那一个必定落在 distance=..r 之内，用不着放宽；写放宽只会让语义含糊
 # （band=15 时也去试 ..10 与 ..20 两档，读的人得自己推「其实不会命中」）
 #
-# 清理的选择器按**标签本身**选，不能写成 tag=ybih_button：这个标记会在两次提示之间
-# 被按到分光，button/consume 随即把它从 ybih_button 摘出来换成 ybih_ghost（方块也已设成空气），
-# 而 ybih_near 会留在它身上 —— 按 ybih_button 清就够不到它，成了一个再也无人认领的残留。
-# 它随后会被末尾那行当成候选：那一位按钮已经不存在了，方位却照报不误
+# 按候选标签本身清理，避免失去有效按钮身份的标记继续参与方位选择。
 tag @e[tag=ybih_near] remove ybih_near
 execute if score #hint_band ybih.config matches 5 as @e[tag=ybih_button,distance=..5] if score @s ybih.era = #era ybih.config run function ybih:game/hint_dir_pick
 execute if score #hint_band ybih.config matches 10 as @e[tag=ybih_button,distance=..10] if score @s ybih.era = #era ybih.config run function ybih:game/hint_dir_pick

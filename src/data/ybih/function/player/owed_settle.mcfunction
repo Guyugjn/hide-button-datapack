@@ -15,10 +15,11 @@
 #
 # 两个暂存必须**无条件**先归零：下面几条动作只看 #owed_bit / #owed_now，
 # 而账已结清时这两个值会是上一个人（上一 tick）留下的，照着它们判就会误扣
-scoreboard players set #owed_bit ybih.config 0
 scoreboard players set #owed_now ybih.config 0
-scoreboard players operation #owed_src ybih.config = @s ybih.id
-function ybih:game/owed_bit
+scoreboard players set #owed_bit ybih.config 0
+execute if score @s ybih.id matches 1..30 run scoreboard players operation #owed_bit ybih.config = @s ybih.bit
+scoreboard players operation #owed_pow ybih.config = #owed_bit ybih.config
+scoreboard players operation #owed_pow ybih.config *= #c2 ybih.config
 
 # 取模这一步也带 #owed_bit 的守卫：编号 > 30 时 #owed_pow 是 0，
 # 而「对 0 取模」会是一条失败命令，没必要让它出现在函数里

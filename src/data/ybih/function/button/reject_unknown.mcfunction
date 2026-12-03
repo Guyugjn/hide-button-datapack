@@ -3,4 +3,4 @@
 
 tellraw @s {{TXT_S}}这个位置不能用，请换个地方放按钮{{TXT_M}}red{{TXT_E}}
 playsound minecraft:block.note_block.bass player @s ~ ~ ~ 1 0.8
-execute as @e[tag=ybih_pending,tag=ybih_unknown] run function ybih:button/drop_pending
+execute as @e[tag=ybih_pending_pick,tag=ybih_unknown] run function ybih:button/drop_pending

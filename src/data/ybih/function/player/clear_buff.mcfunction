@@ -3,3 +3,4 @@
 effect clear @s minecraft:resistance
 effect clear @s minecraft:saturation
 tag @s remove ybih_buffed
+scoreboard players reset @s ybih.buff_epoch

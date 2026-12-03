@@ -4,7 +4,7 @@
 # 归属判定先数一数时间窗内（#use_min..#tick）有几个本局玩家交互过按钮：
 #
 #   编号直接对上 —— 无论窗口内有几个人，这就是最可靠的证据，直接认领
-#   只有一个交互者 —— 按下的就是他，不再要求编号对上号（见下）
+#   只有一个交互者并锁到有效相邻标记 —— 允许格心射线偏差（见下）
 #   两个以上、编号又对不上 —— 这次按下不算数
 #
 # 为什么唯一候选那一档要放宽编号比对：按下定位射线的采样点是按整格取的
@@ -85,7 +85,7 @@ execute if score #lock_bid ybih.config matches 1.. unless score #lock_bid ybih.c
 # 「编号正好对上」而白拿一份分。另外几处比编号的地方都带了同样的守卫，这里不能漏
 execute if score #press_bid ybih.config matches 1.. as @a[tag=ybih_player,scores={ybih.used=1..},distance=..8] if score @s ybih.used >= #use_min ybih.config if score @s ybih.used_bid = #press_bid ybih.config run tag @s add ybih_user
 # 二、唯一候选者，且锁定结果可信（没锁到「别处那个按钮」、锁到的按钮自己也没在被按）—— 按下的就是他
-execute if score #cand ybih.config matches 1 if score #mismatch ybih.config matches 0 if score #lock_lit ybih.config matches 0 as @a[tag=ybih_player,scores={ybih.used=1..},distance=..8] if score @s ybih.used >= #use_min ybih.config run tag @s add ybih_user
+execute if score #cand ybih.config matches 1 if score #near_ok ybih.config matches 1 if score #mismatch ybih.config matches 0 if score #lock_lit ybih.config matches 0 as @a[tag=ybih_player,scores={ybih.used=1..},distance=..8] if score @s ybih.used >= #use_min ybih.config run tag @s add ybih_user
 
 execute if entity @a[tag=ybih_user] as @a[tag=ybih_user,limit=1,sort=nearest] run function ybih:button/press_claim
 

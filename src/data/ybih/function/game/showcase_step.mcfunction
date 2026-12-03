@@ -10,4 +10,5 @@ execute if score #show_idx ybih.config <= #show_total ybih.config run scoreboard
 execute if score #show_idx ybih.config <= #show_total ybih.config run scoreboard players operation #show_len ybih.config *= #c20 ybih.config
 execute if score #show_idx ybih.config <= #show_total ybih.config run scoreboard players operation #show_timer ybih.config = #show_len ybih.config
 scoreboard players set #show_bid ybih.config 0
+scoreboard players set #show_bar_pct ybih.config -1
 execute if score #show_idx ybih.config <= #show_total ybih.config run function ybih:game/showcase_pick

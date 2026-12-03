@@ -8,7 +8,7 @@ function ybih:util/cleanup_all
 tag @a remove ybih_pressed
 # 轮流模式的藏匿者在搜寻期是旁观，先送回集合点：旁观可以飞进方块内部，
 # 直接在原地恢复模式会卡在方块里窒息。上面的还原排在这一步之后
-execute if entity @e[tag=ybih_center] as @a[tag=ybih_current] run tp @s @e[tag=ybih_center,limit=1]
+execute if entity @e[tag=ybih_center] as @a[tag=ybih_current,tag=ybih_player,tag=!ybih_room_pending] if score @s ybih.era = #era ybih.config if score @s ybih.id = #hide_id ybih.config run tp @s @e[tag=ybih_center,limit=1]
 # 交还数据包安排的那份观战身份：本轮结束时，凡是「参与者、当前是旁观、且身上有原模式记录」
 # 的人一律按记录还原。轮末是节点，节点上强制一次；节点之间才由玩家自己说了算。
 #
@@ -19,9 +19,6 @@ execute if entity @e[tag=ybih_center] as @a[tag=ybih_current] run tp @s @e[tag=y
 #
 # 三条都带 gamemode=spectator 前置，先命中的那条会把玩家切出旁观、后面的不再命中，
 # 所以「身上至多只有一个 ybih_gm_*」是这里正确性的前提
-execute as @a[tag=ybih_player,gamemode=spectator,tag=ybih_gm_creative] run gamemode creative @s
-execute as @a[tag=ybih_player,gamemode=spectator,tag=ybih_gm_survival] run gamemode survival @s
-execute as @a[tag=ybih_player,gamemode=spectator,tag=ybih_gm_adventure] run gamemode adventure @s
-effect clear @a[tag=ybih_current] minecraft:night_vision
-tag @a remove ybih_current
+execute as @a[tag=ybih_player,gamemode=spectator] if score @s ybih.era = #era ybih.config run function ybih:player/restore_gamemode_keep
+execute as @a[tag=ybih_current] run function ybih:game/current_clear
 scoreboard players set @a ybih.trigger 0

@@ -8,13 +8,9 @@
 # 找到过用红队、从未找到用绿队。玩家只在自己那个按钮被展示时临时进队、之后退出，
 # 所以同屏最多只有「当前按钮 + 它的物主」两处发光
 
-# 先整批清掉上一轮的高亮。玩家只清参与者：没参与对局的人不进队，
-# 也不该被围观顺手清掉自己的发光
+# 只清上一个按钮及拥有本包高亮凭据的玩家。
 effect clear @e[tag=ybih_showcase] minecraft:glowing
-effect clear @a[tag=ybih_player] minecraft:glowing
-# 上一个物主的标签也要撤，否则 Boss 栏会继续写他的名字
-tag @a remove ybih_show_owner
-team leave @a[tag=ybih_player]
+execute as @a[tag=ybih_show_owner] run function ybih:game/showcase_glow_clear
 
 execute if score #show_found ybih.config matches 1 run team join ybih_found @s
 execute if score #show_found ybih.config matches 0 run team join ybih_notfound @s
@@ -22,4 +18,4 @@ effect give @s minecraft:glowing 999999 0 true
 
 # 物主也标成同色，方便一眼看出这个按钮是谁藏的
 scoreboard players operation #show_owner ybih.config = @s ybih.owner_id
-execute as @a[tag=ybih_player] if score @s ybih.id = #show_owner ybih.config run function ybih:game/showcase_glow_owner
+execute as @a[tag=ybih_player] if score @s ybih.era = #era ybih.config if score @s ybih.id = #show_owner ybih.config run function ybih:game/showcase_glow_owner

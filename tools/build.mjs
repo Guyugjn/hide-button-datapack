@@ -7,8 +7,11 @@ import {
   writeFileSync,
   mkdirSync,
   rmSync,
+  mkdtempSync,
+  renameSync,
   readdirSync,
   statSync,
+  lstatSync,
   existsSync,
 } from 'node:fs';
 import { join, dirname, relative, sep } from 'node:path';
@@ -29,7 +32,9 @@ import {
   TEXT_JSON,
   TEXT_SNBT,
   HINT_RADII,
+  BORDER_RADII,
   HINT_RANGE_DEFAULT,
+  WAIT_ROOM_CARPET,
   pageContentRows,
   pageLines,
   textWidth,
@@ -215,7 +220,7 @@ function genRefundPending(pack) {
   ];
   for (const m of pack.materials) {
     lines.push(
-      `execute if entity @e[tag=ybih_pending,tag=${MATERIAL_TO_TAG(m)}] run give @s ${pack.give(m)} 1`,
+      `execute if entity @e[tag=ybih_pending,tag=ybih_pending_pick,tag=${MATERIAL_TO_TAG(m)}] run give @s ${pack.give(m)} 1`,
     );
   }
   return lines.join('\n') + '\n';
@@ -287,6 +292,52 @@ function genOwedBit() {
     );
   }
   return lines.join('\n') + '\n';
+}
+
+const bonusSlots = Array.from({ length: HIT_BITS }, (_, i) => ({
+  id: i + 1,
+  key: `#bp${String(i + 1).padStart(2, '0')}`,
+}));
+
+function genBonusReset() {
+  return [
+    '# ybih:game/bonus_reset —— 作废离线保底账目',
+    'scoreboard players set #bp_sum ybih.config 0',
+    'scoreboard players set #bp_era ybih.config -1',
+    ...bonusSlots.map(({ key }) => `scoreboard players set ${key} ybih.config 0`),
+    '',
+  ].join('\n');
+}
+
+function genBonusEnqueue() {
+  return [
+    '# ybih:game/bonus_enqueue —— 按编号累计本局离线保底账目',
+    ...bonusSlots.map(({ id, key }) => `execute if score #bonus_owner ybih.config matches ${id} run scoreboard players operation ${key} ybih.config += #bonus_credit ybih.config`),
+    `execute if score #bonus_owner ybih.config matches 1..${HIT_BITS} run scoreboard players operation #bp_sum ybih.config += #bonus_credit ybih.config`,
+    '',
+  ].join('\n');
+}
+
+function genBonusSettle() {
+  return [
+    '# ybih:player/bonus_settle —— 向本局重连的玩家补发离线保底',
+    'scoreboard players set #bp_due ybih.config 0',
+    ...bonusSlots.map(({ id, key }) => `execute if score @s ybih.id matches ${id} run scoreboard players operation #bp_due ybih.config = ${key} ybih.config`),
+    'execute if score #bp_due ybih.config matches 1.. run scoreboard players operation @s ybih.score += #bp_due ybih.config',
+    'execute if score #bp_due ybih.config matches 1.. run tellraw @s {{TXT_S}}离线期间的保底分已补发{{TXT_M}}gold{{TXT_E}}',
+    'execute if score #bp_due ybih.config matches 1.. run scoreboard players operation #bp_sum ybih.config -= #bp_due ybih.config',
+    ...bonusSlots.map(({ id, key }) => `execute if score @s ybih.id matches ${id} if score #bp_due ybih.config matches 1.. run scoreboard players set ${key} ybih.config 0`),
+    '',
+  ].join('\n');
+}
+
+function genBorderApply() {
+  return [
+    '# ybih:util/border_apply —— 调整主世界边界并按档位设置边长',
+    'execute in minecraft:overworld if entity @e[tag=ybih_center] at @e[tag=ybih_center,limit=1] run worldborder center ~ ~',
+    ...BORDER_RADII.map((r) => `execute in minecraft:overworld if score #border_r ybih.config matches ${r} run worldborder set ${2 * r}`),
+    '',
+  ].join('\n');
 }
 
 // 记录按钮朝向：材质 × 朝向逐组合判定，给新标记打上朝向标签
@@ -551,12 +602,16 @@ const GENERATED = {
   'data/ybih/function/button/press_up.mcfunction': genPressUp,
   'data/ybih/function/button/hit_bit.mcfunction': genHitBit,
   'data/ybih/function/game/owed_bit.mcfunction': genOwedBit,
+  'data/ybih/function/game/bonus_reset.mcfunction': genBonusReset,
+  'data/ybih/function/game/bonus_enqueue.mcfunction': genBonusEnqueue,
+  'data/ybih/function/player/bonus_settle.mcfunction': genBonusSettle,
   'data/ybih/function/button/protect_check.mcfunction': genProtectCheck,
   'data/ybih/function/button/protect_scan.mcfunction': genProtectScan,
   'data/ybih/function/button/protect_restore.mcfunction': genProtectRestore,
   'data/ybih/function/button/refund_pending.mcfunction': genRefundPending,
   'data/ybih/function/admin/book.mcfunction': genAdminBook,
   'data/ybih/function/util/clear_placed_blocks.mcfunction': genClearPlacedBlocks,
+  'data/ybih/function/util/border_apply.mcfunction': genBorderApply,
   'data/ybih/function/game/bar_value.mcfunction': genBarValue,
   'data/ybih/function/game/showcase_view.mcfunction': genShowcaseView,
   'data/ybih/function/game/showcase_pin.mcfunction': genShowcasePin,
@@ -612,9 +667,8 @@ function substitute(text, tokens) {
 
 // ── 构建单个包 ───────────────────────────────────────────────────
 
-function buildPack(pack) {
-  const outDir = join(DIST, pack.id);
-  rmSync(outDir, { recursive: true, force: true });
+function buildPack(pack, workDir) {
+  const outDir = join(workDir, pack.id);
   mkdirSync(outDir, { recursive: true });
 
   // pack.mcmeta
@@ -663,8 +717,14 @@ function buildPack(pack) {
     emitted.set(`data/ybih/function/config/${setting.name}.mcfunction`, lines.join('\n') + '\n');
   }
 
+  const tokens = {
+    ...pack.tokens,
+    WAIT_ROOM_Y: String(pack.waitRoomY),
+    WAIT_ROOM_CARPET,
+    HINT_RANGE_DEFAULT: String(HINT_RANGE_DEFAULT),
+  };
   for (const [rel, raw] of emitted) {
-    const content = substitute(raw, { ...pack.tokens, WAIT_ROOM_Y: String(pack.waitRoomY) });
+    const content = substitute(raw, tokens);
     for (const target of targetPaths(pack, rel)) {
       writeFileDeep(join(outDir, ...target.split('/')), content);
     }
@@ -853,28 +913,6 @@ function checkVanillaTags(rel, text, errors, isCommand, lineNo = 0, depth = null
   }
 }
 
-// 最高支持版本是否早于某个版本。版本串形态不合格时只报「读不出上限」，
-// 不在这里重复报警，也不把拿不准的情况当成通过
-function maxVersionLowerThan(maxVersion, bound) {
-  if (maxVersion === null || maxVersion === undefined) return false;
-  return !versionAtLeast(maxVersion, bound);
-}
-
-// 包的版本上限。label 形如「1.16.2 – 1.20.4」，破折号右边就是上限。
-// 核对进度条件的版本配对时上限与下限缺一不可：item_used_on_block 是
-// 「上限早于 1.20.5 才有」，只看下限会把包 1 里那份完全合法的旧进度判成过期
-function packMaxVersion(pack, errors) {
-  const parts = String(pack.label ?? '').split(/[–—−-]/);
-  const last = parts[parts.length - 1].trim();
-  if (!/^\d+(?:\.\d+)*$/.test(last)) {
-    errors.push(
-      `包 ${pack.id} 的 label「${pack.label}」里读不出最高支持版本，无法核对进度条件的版本配对`,
-    );
-    return null;
-  }
-  return last;
-}
-
 // 按版本才有的命令与子命令。用在低于其引入版本的包里会让整行解析失败，
 // 而函数加载失败只写进日志、不进聊天栏，进游戏只会看到「什么都没发生」。
 // 键是命令特征的匹配式，值是它开始存在的版本。
@@ -923,10 +961,9 @@ const EXECUTE_CONDITIONS = new Set([
   'stopwatch',
 ]);
 
-function validate(packDir, pack) {
+function validate(packDir, pack, spec) {
   const errors = [];
   const files = walk(packDir);
-  const maxVersion = packMaxVersion(pack, errors);
 
   for (const f of files) {
     const rel = relative(packDir, f).split(sep).join('/');
@@ -961,9 +998,9 @@ function validate(packDir, pack) {
             typeof crit.trigger === 'string'
               ? crit.trigger.replace(/^minecraft:/, '')
               : null;
-          if (trigger === 'item_used_on_block' && !maxVersionLowerThan(maxVersion, '1.20.5')) {
+          if (trigger === 'item_used_on_block' && versionAtLeast(pack.maxVersion, '1.20.5')) {
             errors.push(
-              `进度触发器 item_used_on_block 是 1.20.5 前的老写法，本包最高支持版本 ${maxVersion ?? '未知'} 已不再接受它 于 ${rel} 的 ${name}`,
+              `进度触发器 item_used_on_block 是 1.20.5 前的老写法，本包最高支持版本 ${pack.maxVersion} 已不再接受它 于 ${rel} 的 ${name}`,
             );
           }
           if (trigger === 'any_block_use' && !versionAtLeast(pack.minVersion, '1.20.5')) {
@@ -1034,19 +1071,19 @@ function validate(packDir, pack) {
         const depth = codeBraceDepth(code);
         const args = commandArgs(code, 'forceload');
         if (args.length > 0) {
-          if (args[0] === 'all' || args[0] === 'remove' || args[0] === 'add') {
+          if (['remove', 'add', 'query'].includes(args[0])) {
             const rest = args.slice(1);
             const removeAll = args[0] === 'remove' && rest.length === 1 && rest[0] === 'all';
-            const coords = removeAll ? 0 : rest.length;
-            if (!removeAll && coords % 2 !== 0) {
-              errors.push(`forceload 的坐标必须成对（2 个或 4 个），这里有 ${coords} 个 于 ${rel}:${lineNo}`);
+            const expected = args[0] === 'query' ? [0, 2] : [2, 4];
+            if (!removeAll && !expected.includes(rest.length)) {
+              errors.push(`forceload ${args[0]} 需要 ${expected.join(' 或 ')} 个坐标参数，这里有 ${rest.length} 个 于 ${rel}:${lineNo}`);
             }
             if (!removeAll && rest.some((a) => !COORD_RE.test(a))) {
               errors.push(`forceload 的参数里有不是坐标的：${rest.join(' ')} 于 ${rel}:${lineNo}`);
             }
           } else {
             errors.push(
-              `forceload 只接受 add / remove（remove 可以带 all），这里是 ${args[0]} 于 ${rel}:${lineNo}`,
+              `forceload 只接受 add / remove / query（remove 可以带 all），这里是 ${args[0]} 于 ${rel}:${lineNo}`,
             );
           }
         }
@@ -1164,8 +1201,7 @@ function validate(packDir, pack) {
   // 却顺手声明了一个 ybih.owed，谁读这个记分项都会得到一个永远为空的结果）。
   // 反过来「用了没声明」更致命，那条命令每 tick 静默失败，所以两个方向都查
   {
-    // 只在**同一个函数根目录**内查重：低版本包按 1.13 的旧名 functions/ 与 1.17 起的
-    // function/ 各放一份完全相同的内容（见 FUNCTION_DIRS），两份同名声明是有意为之
+    // 各函数根目录分别查重；跨越 1.21 的包会在单复数目录各放一份同名声明。
     const declared = new Map(); // `根目录|记分项` -> 声明处
     const rootOf = (rel) => (rel.includes('/functions/') ? 'functions' : 'function');
     for (const f of files) {
@@ -1279,13 +1315,34 @@ function validate(packDir, pack) {
 
   // 函数标签引用
   for (const tagName of ['load', 'tick']) {
-    for (const dirName of ['data/minecraft/tags/function', 'data/minecraft/tags/functions']) {
-      const p = join(packDir, ...dirName.split('/'), `${tagName}.json`);
-      if (!existsSync(p)) continue;
-      const json = JSON.parse(readFileSync(p, 'utf8'));
-      for (const v of json.values ?? []) {
+    for (const folder of spec.functionDirs) {
+      const tagRel = `data/minecraft/tags/${folder}/${tagName}.json`;
+      const entryRel = `data/ybih/${folder}/${tagName}.mcfunction`;
+      const entryPath = join(packDir, entryRel);
+      if (!existsSync(entryPath) || !readFileSync(entryPath, 'utf8').split('\n').some((line) => {
+        const command = line.trim();
+        return command && !command.startsWith('#');
+      })) {
+        errors.push(`缺少带命令的入口函数 ${entryRel}`);
+      }
+      const tagPath = join(packDir, tagRel);
+      if (!existsSync(tagPath)) {
+        errors.push(`缺少入口标签 ${tagRel}`);
+        continue;
+      }
+      let values;
+      try {
+        values = JSON.parse(readFileSync(tagPath, 'utf8'))?.values;
+      } catch {
+        continue; // JSON 非法已在通用校验报错
+      }
+      if (!Array.isArray(values) || !values.includes(`ybih:${tagName}`)) {
+        errors.push(`入口标签 ${tagRel} 未注册 ybih:${tagName}`);
+        continue;
+      }
+      for (const v of values) {
         if (typeof v === 'string' && v.startsWith('ybih:') && !defined.has(v)) {
-          errors.push(`函数标签 ${tagName}.json 引用了不存在的函数 ${v}`);
+          errors.push(`函数标签 ${tagRel} 引用了不存在的函数 ${v}`);
         }
       }
     }
@@ -1421,18 +1478,18 @@ function validate(packDir, pack) {
   for (const line of readFunc('game/hint_dir.mcfunction').split('\n')) {
     if (line.trimStart().startsWith('#')) continue;
     if (!line.includes('ybih:game/hint_dir_pick')) continue;
-    const m = line.match(/#hint_band ybih\.config matches (\d+)/);
-    if (m) hintDirTiers.push(Number(m[1]));
+    const band = line.match(/#hint_band ybih\.config matches (\d+)(?=\s)/);
+    const distance = line.match(/\bas @e\[[^\]]*\bdistance=\.\.(\d+)(?=[,\]])/);
+    hintDirTiers.push([band ? Number(band[1]) : null, distance ? Number(distance[1]) : null]);
   }
   const wantTiers = [...HINT_RADII];
   const tiersSame =
     hintDirTiers.length === wantTiers.length &&
-    hintDirTiers.every((v, i) => v === wantTiers[i]);
+    hintDirTiers.every(([band, distance], i) => band === wantTiers[i] && distance === wantTiers[i]);
   if (!tiersSame) {
     errors.push(
-      `game/hint_dir 的方位档位 [${hintDirTiers.join(', ')}] 与 HINT_RADII [${wantTiers.join(', ')}] 不一致：` +
-        '改档位表时必须同步改 hint_dir 那几条 matches，否则 #hint_band 落在新档位上时一条都不命中，' +
-        '残局方位永远不报且不报任何错',
+      `game/hint_dir 的方位档位/距离 [${hintDirTiers.map(([band, distance]) => `${band ?? '缺失'}/${distance ?? '缺失'}`).join(', ')}] ` +
+        `必须逐项匹配 HINT_RADII [${wantTiers.join(', ')}]`,
     );
   }
 
@@ -1600,32 +1657,6 @@ function zipDir(dir, zipPath) {
   return entries.length;
 }
 
-// 清掉 dist/ 下不属于当前包的残留。
-// 改过包 id（改名、拆并包）之后旧文件会一直留着，带着上一版的包名与内容，
-// 很容易被当成新产物部署出去。dist/ 最终只该有 PACKS 里那几个 .zip，
-// 所以这里按「不在预期名单里就删」处理，目录与旧 zip 一并清掉
-function pruneStale() {
-  if (!existsSync(DIST)) return [];
-  const alive = new Set(PACKS.map((p) => `${p.id}.zip`));
-  const removed = [];
-  for (const name of readdirSync(DIST)) {
-    if (alive.has(name)) continue;
-    rmSync(join(DIST, name), { recursive: true, force: true });
-    removed.push(name);
-  }
-  return removed;
-}
-
-let failed = false;
-console.log('构建 ybih 数据包\n');
-
-// 先清残留：dist/ 里只应存在 PACKS 对应的 .zip，
-// 其余的（旧包目录、改过名的旧 zip、上次构建中断留下的暂存目录）一律删掉
-const pruned = pruneStale();
-if (pruned.length > 0) {
-  console.log(`  · 已清理 ${pruned.length} 项不再产出的残留：${pruned.join('、')}\n`);
-}
-
 // 棋盘三格必须等宽：聊天栏没有制表位，每行靠「三种格子占一样宽」才能对齐成九宫格。
 // 曾经把落子画成单个 ✕（9 像素）而空格画成【1】（24 像素），同一行里宽度不等，
 // 一落子整行就跟着缩，列全歪 —— 实测错位就是这么来的。
@@ -1676,60 +1707,109 @@ function validateBoardCells() {
   return errors;
 }
 
-const bookErrors = validateBook();
-const boardErrors = validateBoardCells();
-if (boardErrors.length > 0) {
-  failed = true;
-  console.log('  ✗ 棋盘格子对齐');
-  for (const e of boardErrors) console.log(`      - ${e}`);
-  console.log('');
-}
-if (bookErrors.length > 0) {
-  failed = true;
-  console.log('  ✗ 设置书排版');
-  for (const e of bookErrors) console.log(`      - ${e}`);
-  console.log('');
+function artifactSpecs() {
+  const seen = new Set();
+  const version = /^\d+(?:\.\d+){1,2}$/;
+  return PACKS.map((pack) => {
+    if (!/^[a-z0-9][a-z0-9.-]*$/.test(pack.id) || seen.has(pack.id)) {
+      throw new Error(`包标识无效或重复：${pack.id}`);
+    }
+    seen.add(pack.id);
+    if (!version.test(pack.minVersion) || !version.test(pack.maxVersion) ||
+        !versionAtLeast(pack.maxVersion, pack.minVersion)) {
+      throw new Error(`包 ${pack.id} 的版本区间无效：${pack.minVersion} 至 ${pack.maxVersion}`);
+    }
+    const functionDirs = [
+      ...(pack.pluralFunctions ? ['functions'] : []),
+      ...(pack.singularFunctions ? ['function'] : []),
+    ];
+    if (functionDirs.length === 0) throw new Error(`包 ${pack.id} 没有配置函数目录`);
+    return { name: `${pack.id}.zip`, functionDirs };
+  });
 }
 
-for (const pack of PACKS) {
-  // 先构建到暂存目录，打包成 zip 后再删掉它 —— dist/ 最终只留 zip
-  const dir = buildPack(pack);
-  const errors = validate(dir, pack);
-  const count = walk(dir).length;
-
-  if (errors.length === 0) {
-    // 校验通过才打包，避免把有问题的产物封进 zip 发出去
-    const zipPath = join(DIST, `${pack.id}.zip`);
-    const n = zipDir(dir, zipPath);
-    rmSync(dir, { recursive: true, force: true });
-    const kb = (statSync(zipPath).size / 1024).toFixed(0);
-    console.log(
-      `  ✓ ${pack.id}  ${pack.label}  ${count} 个文件  按钮 ${pack.materials.length} 种  → ${pack.id}.zip（${n} 条目 / ${kb} KB）`,
-    );
-  } else {
-    failed = true;
-    rmSync(dir, { recursive: true, force: true });
-    // 校验不通过的包不留下任何产物：只删暂存目录的话，dist/ 里会留着上一代同名 zip，
-    // 而它看起来和别的新产物一模一样 —— 人工扫一眼 dist/ 会以为三个包都构建成功了。
-    // 只删自己这一份，另外两个构建成功的包照常保留
-    const zipPath = join(DIST, `${pack.id}.zip`);
-    const hadStaleZip = existsSync(zipPath);
-    rmSync(zipPath, { force: true });
-    console.log(`  ✗ ${pack.id}  ${pack.label}  ${count} 个文件`);
-    for (const e of errors) console.log(`      - ${e}`);
-    console.log(
-      hadStaleZip
-        ? `      → ${pack.id}.zip 是上一次构建的旧产物，已一并删除`
-        : `      → 本包没有产出 ${pack.id}.zip`,
-    );
+function publishBatch(next, previous) {
+  const current = lstatSync(DIST, { throwIfNoEntry: false });
+  if (current && !current.isDirectory()) throw new Error('dist/ 不是普通目录，停止替换');
+  if (current) renameSync(DIST, previous);
+  try {
+    renameSync(next, DIST);
+  } catch (error) {
+    if (current) {
+      try {
+        renameSync(previous, DIST);
+      } catch (restoreError) {
+        throw new Error(`切换失败：${error.message}；旧批次恢复失败：${restoreError.message}。旧批次仍位于 ${previous}`);
+      }
+    }
+    throw error;
   }
 }
 
-console.log('');
-if (failed) {
-  console.log('构建完成，但存在校验错误。');
-  process.exitCode = 1;
-} else {
-  console.log('构建完成，全部校验通过。');
+function buildAll(specs) {
+  console.log('构建 ybih 数据包\n');
+  const globalErrors = [...validateBook(), ...validateBoardCells()];
+  if (globalErrors.length) throw new Error(`全局校验失败：\n${globalErrors.map((e) => `  - ${e}`).join('\n')}`);
+
+  const lock = join(ROOT, '.ybih-build-lock');
+  try {
+    mkdirSync(lock);
+  } catch (error) {
+    if (error.code === 'EEXIST') throw new Error(`构建锁已存在：${lock}。请先确认没有其他构建或待恢复的旧批次`);
+    throw error;
+  }
+  let stage;
+  let published = false;
+  const previous = join(lock, 'previous-dist');
+  try {
+    stage = mkdtempSync(join(lock, 'stage-'));
+    const work = join(stage, 'work');
+    const next = join(stage, 'dist');
+    mkdirSync(next);
+    const allErrors = [];
+    for (const [index, pack] of PACKS.entries()) {
+      try {
+        const dir = buildPack(pack, work);
+        const errors = validate(dir, pack, specs[index]);
+        if (errors.length) {
+          allErrors.push(...errors.map((e) => `${pack.id}：${e}`));
+          continue;
+        }
+        const zipName = specs[index].name;
+        const zipPath = join(next, zipName);
+        const files = walk(dir).length;
+        const entries = zipDir(dir, zipPath);
+        const kb = (statSync(zipPath).size / 1024).toFixed(0);
+        console.log(`  ✓ 已暂存 ${zipName}（${files} 个文件 / ${entries} 条目 / ${kb} KB）`);
+      } catch (error) {
+        throw new Error(`${pack.id} 构建失败：${error.message}`, { cause: error });
+      }
+    }
+    if (allErrors.length) throw new Error(`分包校验失败：\n${allErrors.map((e) => `  - ${e}`).join('\n')}`);
+    publishBatch(next, previous);
+    published = true;
+  } finally {
+    try {
+      if (published || !existsSync(previous)) {
+        rmSync(lock, { recursive: true, force: true });
+      } else if (stage) {
+        rmSync(stage, { recursive: true, force: true });
+      }
+    } catch (error) {
+      console.warn(`无法清理暂存目录或构建锁 ${lock}：${error.message}`);
+    }
+  }
+  console.log('\n构建完成，全部校验通过。');
   console.log('产物是 dist/ 下的 .zip，整个复制进存档的 datapacks/ 即可（不要解压）。');
+}
+
+try {
+  const args = process.argv.slice(2);
+  const specs = artifactSpecs();
+  if (!args.length) buildAll(specs);
+  else if (args.length === 1 && args[0] === '--list-artifacts') console.log(JSON.stringify(specs));
+  else throw new Error('用法：node tools/build.mjs [--list-artifacts]');
+} catch (error) {
+  console.error(`构建失败：${error.message}`);
+  process.exitCode = 1;
 }

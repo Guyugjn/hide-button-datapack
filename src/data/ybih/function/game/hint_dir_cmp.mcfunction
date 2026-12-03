@@ -32,11 +32,11 @@ scoreboard players operation #hd_dx ybih.config -= #hd_px ybih.config
 scoreboard players operation #hd_dz ybih.config = #hd_bz ybih.config
 scoreboard players operation #hd_dz ybih.config -= #hd_pz ybih.config
 
-# 取绝对值：#neg 是 -1（已有常量），照抄 border_edge_check 的写法
-execute if score #hd_dx ybih.config matches ..-1 run scoreboard players operation #hd_dx ybih.config *= #neg ybih.config
-execute if score #hd_dz ybih.config matches ..-1 run scoreboard players operation #hd_dz ybih.config *= #neg ybih.config
+# 主轴只用绝对值；保留有符号的差值用于区分东、西、南、北
 scoreboard players operation #hd_ax ybih.config = #hd_dx ybih.config
 scoreboard players operation #hd_az ybih.config = #hd_dz ybih.config
+execute if score #hd_ax ybih.config matches ..-1 run scoreboard players operation #hd_ax ybih.config *= #neg ybih.config
+execute if score #hd_az ybih.config matches ..-1 run scoreboard players operation #hd_az ybih.config *= #neg ybih.config
 
 # 主轴判定：1 = 东西，2 = 南北，3 = 对角（默认对角，两条覆盖性判定各自推翻它）
 scoreboard players operation #hd_2z ybih.config = #hd_az ybih.config

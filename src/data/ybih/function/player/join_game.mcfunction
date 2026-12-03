@@ -26,12 +26,7 @@ function ybih:room/ttt_release
 # 先无条件撤掉三个标签，保证身上至多只剩一个；这一步不能省 —— 恢复点的三条命令
 # 都带 gamemode=spectator 前置，先命中的那条会把玩家切出旁观，后面的就再也不命中，
 # 靠执行顺序盖不掉叠加
-tag @s remove ybih_gm_survival
-tag @s remove ybih_gm_creative
-tag @s remove ybih_gm_adventure
-execute if entity @s[gamemode=survival] run tag @s add ybih_gm_survival
-execute if entity @s[gamemode=creative] run tag @s add ybih_gm_creative
-execute if entity @s[gamemode=adventure] run tag @s add ybih_gm_adventure
+function ybih:player/record_gamemode
 
 # 入队就是参赛的一方，观战身份连同那份夜视在这里立刻作废：夜视是发给围观者的，
 # 不能让人带着它下场。player/buff_guard 也会在「有凭据但不再是旁观」时兜一次，
@@ -41,5 +36,6 @@ tag @s remove ybih_spect_nv
 # 入队就是参赛的一方，「已经按旁观接管过」这条一次性凭据一并作废：
 # 留着它，他这一局就不再被当非参赛者处理，下一局也仍认得出他是参赛者
 tag @s remove ybih_spec_once
+scoreboard players reset @s ybih.spec_era
 
 gamemode adventure @s

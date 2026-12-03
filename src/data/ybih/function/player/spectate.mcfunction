@@ -17,17 +17,13 @@
 # 万一凭据没了又没人回收，最多一分钟自己熄灭，不会像 999999 那样在存档里
 # 陪着人跨局、跨 reload、跨重连一直挂着
 
-tag @s remove ybih_gm_survival
-tag @s remove ybih_gm_creative
-tag @s remove ybih_gm_adventure
-execute if entity @s[gamemode=survival] run tag @s add ybih_gm_survival
-execute if entity @s[gamemode=creative] run tag @s add ybih_gm_creative
-execute if entity @s[gamemode=adventure] run tag @s add ybih_gm_adventure
+function ybih:player/record_gamemode
 
 gamemode spectator @s
 effect give @s minecraft:night_vision 60 0 true
 tag @s add ybih_spect_nv
 # 一次性凭据：active_state 靠它认出「已经接管过」，不再每 tick 重推
+scoreboard players operation @s ybih.spec_era = #era ybih.config
 tag @s add ybih_spec_once
 execute if entity @e[tag=ybih_center] run tp @s @e[tag=ybih_center,limit=1]
 tellraw @s {{TXT_S}}你以旁观身份观看本局{{TXT_M}}gray{{TXT_E}}

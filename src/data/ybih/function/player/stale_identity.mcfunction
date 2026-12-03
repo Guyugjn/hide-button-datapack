@@ -3,15 +3,14 @@
 # 先撤效果凭据，再还原旧模式；后续由当前阶段按非参赛者接管。
 execute if entity @s[tag=ybih_show_owner] run function ybih:game/showcase_glow_clear
 execute if entity @s[tag=ybih_current] run function ybih:game/current_clear
-execute if entity @s[tag=ybih_show_nv] run effect clear @s minecraft:night_vision
+execute if entity @s[tag=ybih_show_nv] run function ybih:player/showcase_exit
 execute if entity @s[tag=ybih_spect_nv] run effect clear @s minecraft:night_vision
-tag @s remove ybih_show_nv
 tag @s remove ybih_spect_nv
 function ybih:player/restore_gamemode
 
 tag @s remove ybih_player
-tag @s remove ybih_current
 tag @s remove ybih_spec_once
+scoreboard players reset @s ybih.spec_era
 tag @s remove ybih_top
 tag @s remove ybih_ranked
 tag @s remove ybih_pressed

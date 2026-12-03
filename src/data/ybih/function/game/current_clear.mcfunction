@@ -9,7 +9,7 @@
 # 而这两个凭据的续期点都带着「还没有凭据」的前提（player/showcase_state 的 unless、
 # player/buff_guard 的 ybih_spect_nv 分支），补不回来
 #
-# 由 player/buff_guard 在凭据不成立时每秒调用一次（判据见那里）
+# 由 player/reconcile_current 校验身份后调用，也用于阶段收尾。
 #
 # 摘凭据**不再**意味着「下一 tick 会有人把他拉回冒险」：每 tick 的游戏模式强推已经取消，
 # 模式只在关键节点强制。所以这里的调用方要自己保证收尾：

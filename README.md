@@ -235,7 +235,7 @@ Minecraft Java 版数据包 · 命名空间 `ybih` · 支持 1.16.2 – 26.2
 | `/function ybih:admin/book` | 拿到管理员设置书（所有设置都在这本书里） |
 | `/function ybih:config/mode_1` `mode_2` | 切换游戏模式（对局进行中不可用） |
 | `/function ybih:config/confirm_on` `confirm_off` | 开关放错确认（对局进行中不可用） |
-| `/function ybih:config/apply` | **把全部配置项恢复成默认值**（会覆盖你在书里改过的设置，别当成「重新套用当前设置」） |
+| `/function ybih:config/apply` | **空闲时把全部配置项恢复成默认值**（覆盖设置书里的值；对局中不执行） |
 
 ### `/reload` 会清掉什么、留下什么
 
@@ -440,13 +440,9 @@ dist/                    构建产物，不纳入版本管理
 
 > **另一套生成器在 `tools/ttt.mjs` 里。** 九宫格棋的函数（`room/ttt_*`）**全部不在 `src/` 下**，
 > 源码目录里根本没有它们 —— 想改棋盘、落子、名单或状态行，要去 `tools/ttt.mjs`；改完同样跑构建。
-> 按源码计是 **34 个**（22 个固定名 + 12 个 `ttt_invite_<i>`）；不过包 1、包 2 在 zip 里会
-> 各铺 `function/` 与 `functions/` 两份目录，所以**去数产物会数到 68 个**，别以为多了。
+> 包 2 横跨 1.21 的目录改名，会同时生成 `function/` 与 `functions/` 两份。
 
-> **一个容易踩的坑**：`src/data/ybih/function/button/fluid_check.mcfunction` **在 `src/` 下确实存在**，
-> 但它的内容是空的（只有两行注释），真正的内容由 `tools/build.mjs` 的 `genFluidCheck` 生成 ——
-> 构建时 `if (GENERATED[rel]) continue` 会**跳过 src 那份**，所以改这个 src 文件**没有效果**
-> （改了不报错、也不生效）。要改流体判据请改 `genFluidCheck` 与它上面的 `FLUID_NEIGHBORS`。
+> 流体判据由 `tools/build.mjs` 的 `genFluidCheck` 和 `FLUID_NEIGHBORS` 定义。
 >
 > 对照：`src/data/ybih/tags/block/placeable_surfaces.json` 是**真的源文件** ——
 > `genPlaceableSurfaces` 把它读进来当输入、按各包版本下限过滤后再写出去。

@@ -5,6 +5,6 @@
 # 正在观战的人不会因为死亡被拽出旁观
 
 scoreboard players set @s ybih.death 0
-execute if entity @s[tag=ybih_buffed] run function ybih:player/apply_buff
-execute if score #state ybih.config matches 1..3 run gamemode adventure @s
-execute if score #state ybih.config matches 1..3 run tellraw @s {{TXT_S}}你死了，但仍在局中{{TXT_M}}yellow{{TXT_E}}
+execute if entity @s[tag=ybih_buffed] if score @s ybih.buff_epoch = #buff_epoch ybih.config run function ybih:player/apply_buff
+execute if score #state ybih.config matches 1..3 if entity @s[tag=ybih_player] if score @s ybih.era = #era ybih.config run gamemode adventure @s
+execute if score #state ybih.config matches 1..3 if entity @s[tag=ybih_player] if score @s ybih.era = #era ybih.config run tellraw @s {{TXT_S}}你死了，但仍在局中{{TXT_M}}yellow{{TXT_E}}

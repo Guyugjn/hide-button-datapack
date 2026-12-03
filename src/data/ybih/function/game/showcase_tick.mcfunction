@@ -20,7 +20,8 @@ scoreboard players operation #pct ybih.config = #show_timer ybih.config
 scoreboard players operation #pct ybih.config *= #c100 ybih.config
 scoreboard players operation #pct ybih.config /= #show_len ybih.config
 execute if score #pct ybih.config matches ..0 run scoreboard players set #pct ybih.config 0
-function ybih:game/bar_value
+execute unless score #show_bar_pct ybih.config = #pct ybih.config run function ybih:game/bar_value
+scoreboard players operation #show_bar_pct ybih.config = #pct ybih.config
 
 # 标题每秒重写一次，剩余秒数才看得出在走
 execute if score #show_refresh ybih.config matches ..0 run function ybih:game/showcase_bar

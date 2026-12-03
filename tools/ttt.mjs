@@ -60,6 +60,8 @@ const T_RES = 'ybih.tres';
 const T_FIRST = 'ybih.ttt_first';
 const T_TOLD = 'ybih.told';
 const T_SEAT = 'ybih.rseat';
+const TTT_FIELDS = [T_STATE, T_ROLE, T_OPP, T_OPPS, T_TURN, T_RES, T_FIRST, T_TOLD, T_SEAT,
+  ...Array.from({ length: TTT_CELLS }, (_, i) => cell(i + 1))];
 
 // 连成三子的 8 条线，元素是格号
 const TTT_LINES = [
@@ -556,7 +558,7 @@ function genTttRoster() {
     '# ybih:room/ttt_roster —— 等待室名单：真名 + 每行一个可以点的【邀请】',
     '# 名字靠写死的选择器 @a[scores={ybih.rseat=i}] 取，1..12 每位一条 ——',
     '# 这是聊天栏能显示真名的唯一办法（书页在构建期就写死了，塞不进运行时数据）',
-    '# 守卫带 distance=..12：名单位在离开房间时会被收回，这里再加一道保险。',
+    '# 使用当前批次共用的席位状态快照；首次生成快照时已经限制在房间内。',
     '# 还要用 unless entity @s[scores={ybih.rseat=i}] 排掉自己 ——',
     '# 名单是拿来挑对手的，把自己列上去只会让人点到一行「这个人现在没空」',
     '',
@@ -567,7 +569,7 @@ function genTttRoster() {
   ];
   const row = (i, st, tail) =>
     lines.push(
-      `execute ${AT_ROOM} if entity ${seatIn(i, st)} unless entity @s[scores={${T_SEAT}=${i}}] run tellraw @s [${[TXT(`${i}. `), nameSel(i), tail].join(',')}]`,
+      `execute if score #rr${i} ybih.ttt matches ${st} unless score @s ${T_SEAT} matches ${i} run tellraw @s [${[TXT(`${i}. `), `{"selector":"${seatIn(i, st, ',limit=1')}"}`, tail].join(',')}]`,
     );
   for (let i = 1; i <= TTT_ROSTER; i += 1) {
     row(i, ST_FREE, `${TXT('　空闲　')},{{BTN_TTT_INV_${i}}}`);
@@ -578,6 +580,15 @@ function genTttRoster() {
   }
   lines.push('');
   lines.push('tellraw @s {{TXT_S}}上面就是现在房里可以挑的人{{TXT_M}}dark_gray{{TXT_E}}');
+  return file(...lines);
+}
+
+function genTttRosterSnapshot() {
+  const lines = ['# 在房间位置一次读取全部名单位；不存在的席位标为 -1。'];
+  for (let i = 1; i <= TTT_ROSTER; i += 1) {
+    lines.push(`scoreboard players set #rr${i} ybih.ttt -1`);
+    lines.push(`execute as @a[tag=ybih_player,tag=!ybih_current,scores={${T_SEAT}=${i}},distance=..12,limit=1] run scoreboard players operation #rr${i} ybih.ttt = @s ${T_STATE}`);
+  }
   return file(...lines);
 }
 
@@ -592,31 +603,26 @@ function genTttSeat() {
     '# @a 选不中离线玩家，掉线的人照样占着 5 号位，可是按「房里现在谁坐着 5 号」',
     '# 现算出来的表里他是空的 —— 新进来的人于是也坐上 5 号，等他重连就两人同号，',
     '# 名单上的显示名选择器带 limit=1，其中一人就此从名单上消失、别人再也点不到他。',
-    '# 所以这里只补记「在线且坐着 i 号」的人，绝不清零：',
-    '# 真要放掉一个位子，只能由拿到它的人自己在交回名单位时一起放（room/ttt_release）。',
+    '# 占用表与名单位由 seat 和 release 成对写入，不需要每人扫描一遍。',
     '# 代价是「进了房又退服、再也没回来」的人会占着位子到本轮结束 ——',
     '# 每轮的开局与轮末都会调 room/ttt_reset 把整张表连同名单位一起清空，漏不了一整局',
     '',
+    'function ybih:room/ttt_init',
   ];
-  for (let i = 1; i <= TTT_ROSTER; i += 1) {
-    lines.push(
-      `execute ${AT_ROOM} as @a[tag=ybih_player,scores={${T_SEAT}=${i}},distance=..12] run scoreboard players set #rs${i} ybih.ttt 1`,
-    );
-  }
   lines.push('');
   lines.push('# 从 1 号位往下试，坐上第一个空位就成了；后面几位看到「已经有位子」自然跳过。');
   lines.push('# 空位判据写 unless ... matches 1.. 而不是 matches 0：条目可能压根不存在');
   lines.push('# （reset * 会把它删掉），「matches 0」对没有条目的人不成立');
   for (let i = 1; i <= TTT_ROSTER; i += 1) {
     lines.push(
-      `execute ${AT_ROOM} unless score @s ${T_SEAT} matches 1.. unless score #rs${i} ybih.ttt matches 1.. run scoreboard players set @s ${T_SEAT} ${i}`,
+      `execute unless score @s ${T_SEAT} matches 1.. unless score #rs${i} ybih.ttt matches 1.. run scoreboard players set @s ${T_SEAT} ${i}`,
     );
   }
   lines.push('');
   lines.push('# 坐上位子就立刻把表补上，同 tick 里后面的人不会再抢同一个号');
   for (let i = 1; i <= TTT_ROSTER; i += 1) {
     lines.push(
-      `execute ${AT_ROOM} if score @s ${T_SEAT} matches ${i} run scoreboard players set #rs${i} ybih.ttt 1`,
+      `execute if score @s ${T_SEAT} matches ${i} run scoreboard players set #rs${i} ybih.ttt 1`,
     );
   }
   lines.push('');
@@ -626,7 +632,7 @@ function genTttSeat() {
   lines.push('# 它会把条目整个删掉而不只是置 0，没分到位子的人这时**根本没有这一项** ——');
   lines.push('# 「matches 0」对没有条目的人是不成立的，照那样写满员时就一句提示都没有');
   lines.push(
-    `execute ${AT_ROOM} unless score @s ${T_SEAT} matches 1.. run tellraw @s {{TXT_S}}等待室名单满了（${TTT_ROSTER} 位），先看别人下{{TXT_M}}yellow{{TXT_E}}`,
+    `execute unless score @s ${T_SEAT} matches 1.. run tellraw @s {{TXT_S}}等待室名单满了（${TTT_ROSTER} 位），先看别人下{{TXT_M}}yellow{{TXT_E}}`,
   );
   return file(...lines);
 }
@@ -657,6 +663,7 @@ function genTttInviteDispatch() {
     '# ybih:room/ttt_invite —— 邀请名单上某一位：按点击值分派到 ttt_invite_<i>',
     '# 名单位是常量，所以这里可以逐位写死，不必按编号去找人',
     '',
+    'function ybih:room/ttt_init',
   ];
   for (let i = 1; i <= TTT_ROSTER; i += 1) {
     lines.push(
@@ -805,7 +812,8 @@ function genTttRefresh() {
     '# 免得出现「名单上有别人、别人却点不到你」',
     '',
     'function ybih:room/ttt_seat',
-    'function ybih:room/ttt_roster',
+    'function ybih:room/ttt_roster_snapshot',
+    'function ybih:room/ttt_roster_rows',
     'function ybih:room/ttt_status',
     `execute if score @s ${T_STATE} matches ${ST_PLAYING} run function ybih:room/ttt_board`,
   );
@@ -821,7 +829,7 @@ function genTttShow() {
     '',
     `execute if score @s ${T_STATE} matches ${ST_PLAYING} run function ybih:room/ttt_board`,
     `execute if score @s ${T_STATE} matches ${ST_DONE} run function ybih:room/ttt_board`,
-    `execute if score @s ${T_STATE} matches 0 run tellraw @s {{TXT_S}}你还没开局，先在名单里点某个人的【邀请】{{TXT_M}}gray{{TXT_E}}`,
+    `execute unless score @s ${T_STATE} matches 1..4 run tellraw @s {{TXT_S}}你还没开局，先在名单里点某个人的【邀请】{{TXT_M}}gray{{TXT_E}}`,
     `execute if score @s ${T_STATE} matches ${ST_INVITED} run tellraw @s {{TXT_S}}还在等对方点头，开局后就有棋盘了{{TXT_M}}gray{{TXT_E}}`,
     `execute if score @s ${T_STATE} matches ${ST_INVITING} run tellraw @s {{TXT_S}}先点【同意】开局，棋盘就出来了{{TXT_M}}gray{{TXT_E}}`,
   );
@@ -854,19 +862,10 @@ function genTttReset() {
     '# 每一处「清空对局数据」的地方都要调它，少一处就会把上一局的残局带进下一局',
     '',
   ];
-  for (const obj of [T_STATE, T_ROLE, T_OPP, T_OPPS, T_TURN, T_RES, T_FIRST, T_TOLD]) {
+  // 通配符包括离线持分者，并且每条命令只处理一个棋局专用记分项。
+  for (const obj of TTT_FIELDS) {
+    lines.push(`scoreboard players reset * ${obj}`);
     lines.push(`scoreboard players set @a ${obj} 0`);
-  }
-  // 名单位用 reset * 而不是 set @a 0：@a 够不到离线玩家，掉线者身上那份旧的 rseat
-  // 会跨过这次清零留下来，他重连时就会顶掉别人已经坐上的号（见 room/ttt_seat）
-  lines.push(`scoreboard players reset * ${T_SEAT}`);
-  // 再给在线的人补一个 0 —— 两条缺一不可：
-  // reset * 删掉的是**条目本身**，而「读一个不存在的条目」会让 operation 静默失败、
-  // 目标保留旧值（ttt_invite 里 `#myslot = @s rseat` 就踩这个）。补上 0 之后
-  // 在线者的读必定成功，离线者则保持「没有条目」，重连时照样会被重新分配
-  lines.push(`scoreboard players set @a ${T_SEAT} 0`);
-  for (let n = 1; n <= TTT_CELLS; n += 1) {
-    lines.push(`scoreboard players set @a ${cell(n)} 0`);
   }
   lines.push('');
   lines.push('# 全局暂存一并归零，免得上一局的半截值被下一局读到');
@@ -877,6 +876,14 @@ function genTttReset() {
     lines.push(`scoreboard players set ${f} ybih.ttt 0`);
   }
   return file(...lines);
+}
+
+function genTttInit() {
+  // 最后才补状态；已存在状态的玩家无需初始化，其对局不受影响。
+  return file('# 回房或刷新时为没有棋局计分的玩家补默认值。',
+    ...TTT_FIELDS.filter((obj) => obj !== T_STATE).map((obj) =>
+      `execute unless score @s ${T_STATE} matches 0.. run scoreboard players set @s ${obj} 0`),
+    `execute unless score @s ${T_STATE} matches 0.. run scoreboard players set @s ${T_STATE} 0`);
 }
 
 // ── 每秒调度 ─────────────────────────────────────────────────────
@@ -927,11 +934,19 @@ export function buildTttGenerated(tttBookCommand) {
     'data/ybih/function/room/ttt_verify.mcfunction': () => genTttVerify(),
     'data/ybih/function/room/ttt_status.mcfunction': () => genTttStatus(),
     'data/ybih/function/room/ttt_notice.mcfunction': () => genTttNotice(),
-    'data/ybih/function/room/ttt_roster.mcfunction': () => genTttRoster(),
+    'data/ybih/function/room/ttt_roster.mcfunction': () => file(
+      `execute ${AT_ROOM} run function ybih:room/ttt_roster_snapshot`,
+      `execute ${AT_ROOM} run function ybih:room/ttt_roster_rows`,
+    ),
+    'data/ybih/function/room/ttt_roster_snapshot.mcfunction': () => genTttRosterSnapshot(),
+    'data/ybih/function/room/ttt_roster_rows.mcfunction': () => genTttRoster(),
     'data/ybih/function/room/ttt_seat.mcfunction': () => genTttSeat(),
     'data/ybih/function/room/ttt_release.mcfunction': () => genTttRelease(),
     'data/ybih/function/room/ttt_invite.mcfunction': () => genTttInviteDispatch(),
-    'data/ybih/function/room/ttt_refresh.mcfunction': () => genTttRefresh(),
+    'data/ybih/function/room/ttt_refresh.mcfunction': () => file(
+      `execute ${AT_ROOM} run function ybih:room/ttt_refresh_at_room`,
+    ),
+    'data/ybih/function/room/ttt_refresh_at_room.mcfunction': () => genTttRefresh(),
     'data/ybih/function/room/ttt_show.mcfunction': () => genTttShow(),
     'data/ybih/function/room/ttt_accept.mcfunction': () => genTttAccept(),
     'data/ybih/function/room/ttt_again.mcfunction': () => genTttAgain(),
@@ -944,6 +959,7 @@ export function buildTttGenerated(tttBookCommand) {
         '对局中、刚下完、以及还在等对方点头的时候都能按',
       ]),
     'data/ybih/function/room/ttt_reset.mcfunction': () => genTttReset(),
+    'data/ybih/function/room/ttt_init.mcfunction': () => genTttInit(),
     'data/ybih/function/room/ttt_tick.mcfunction': () => genTttTick(),
     'data/ybih/function/room/ttt_book.mcfunction': (pack) => genTttBook(pack, tttBookCommand),
   };

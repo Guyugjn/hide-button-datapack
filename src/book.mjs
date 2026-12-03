@@ -18,6 +18,7 @@ export const HINT_RADII = [5, 10, 15, 20, 30, 50];
 
 // 半径的默认档，必须出现在 HINT_RADII 里（构建时会校验）
 export const HINT_RANGE_DEFAULT = 10;
+export const BORDER_RADII = [20, 30, 40, 50, 60, 70, 80, 90, 100];
 
 const DIVIDER = '——————————';
 const INDENT = '\u3000';
@@ -99,15 +100,7 @@ export const BOOK_PAGES = [
       { label: '集合点设在我脚下', cmd: 'function ybih:config/set_center_here', color: 'dark_purple', tip: '开局与搜寻阶段大家集合的位置；高空等待室建在它正上方' },
       { label: '边界开', cmd: 'function ybih:config/border_on', color: 'dark_green', tip: '开关只记设置，开局时才真正出现这圈边界', sameRow: true },
       { label: '边界关', cmd: 'function ybih:config/border_off', color: 'dark_red', tip: '立刻撤掉边界，恢复到没有边界的原版状态' },
-      { label: '20', cmd: 'function ybih:config/border_r20', tip: '开局时按半径 20 生效（边界边长 40）', sameRow: true },
-      { label: '30', cmd: 'function ybih:config/border_r30', tip: '开局时按半径 30 生效（边界边长 60）', sameRow: true },
-      { label: '40', cmd: 'function ybih:config/border_r40', tip: '开局时按半径 40 生效（边界边长 80）' },
-      { label: '50', cmd: 'function ybih:config/border_r50', tip: '开局时按半径 50 生效（边界边长 100）', sameRow: true },
-      { label: '60', cmd: 'function ybih:config/border_r60', tip: '开局时按半径 60 生效（边界边长 120）', sameRow: true },
-      { label: '70', cmd: 'function ybih:config/border_r70', tip: '开局时按半径 70 生效（边界边长 140）' },
-      { label: '80', cmd: 'function ybih:config/border_r80', tip: '开局时按半径 80 生效（边界边长 160）', sameRow: true },
-      { label: '90', cmd: 'function ybih:config/border_r90', tip: '开局时按半径 90 生效（边界边长 180）', sameRow: true },
-      { label: '100', cmd: 'function ybih:config/border_r100', tip: '开局时按半径 100 生效（边界边长 200）' },
+      ...BORDER_RADII.map((r, i) => ({ label: String(r), cmd: `function ybih:config/border_r${r}`, tip: `开局时按半径 ${r} 生效（边界边长 ${r * 2}）`, ...(i % 3 === 2 ? {} : { sameRow: true }) })),
       { label: '跟随手动', cmd: 'function ybih:config/border_manual', tip: '开局不重设尺寸，沿用你自己敲的 /worldborder set；点它会顺带列出手动命令写法' },
     ],
   },

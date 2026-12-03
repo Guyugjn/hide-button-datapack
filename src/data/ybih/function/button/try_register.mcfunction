@@ -7,8 +7,10 @@
 # 第二遍必须重新锚定眼位、并把 #ray_step 归零 —— 它是另一条独立的 6 格射线，
 # 与第一遍等长；若接着第一遍的步数往下走，就只剩不到 6 格，够不到远处那次放置
 
-execute if entity @e[tag=ybih_pending] run function ybih:button/refund_pending
-execute as @e[tag=ybih_pending] run function ybih:button/retract_pending
+function ybih:button/pick_pending
+execute if entity @e[tag=ybih_pending_pick] run function ybih:button/refund_pending
+execute as @e[tag=ybih_pending_pick] run function ybih:button/retract_pending
+tag @e[tag=ybih_pending_pick] remove ybih_pending_pick
 scoreboard players operation #ray_owner ybih.config = @s ybih.id
 scoreboard players set #ray_step ybih.config 0
 tag @s remove ybih_ray_found

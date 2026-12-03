@@ -16,9 +16,5 @@
 # 旁观模式不能自己执行 /gamemode（管理员可以用命令，普通玩家下不了场），
 # 不在这里兜住，普通玩家就再也下不了场
 
-execute if entity @s[gamemode=spectator,tag=ybih_gm_creative] run gamemode creative @s
-execute if entity @s[gamemode=spectator,tag=ybih_gm_survival] run gamemode survival @s
-execute if entity @s[gamemode=spectator,tag=ybih_gm_adventure] run gamemode adventure @s
-tag @s remove ybih_gm_survival
-tag @s remove ybih_gm_creative
-tag @s remove ybih_gm_adventure
+function ybih:player/restore_gamemode_keep
+function ybih:player/forget_gamemode

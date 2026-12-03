@@ -10,13 +10,8 @@ execute as @a[tag=ybih_current,scores={ybih.tstate=1..}] run function ybih:room/
 # 交回走 room/ttt_release —— 占用表（#rsN）与本人的 rseat 必须成对清，
 # 只清 rseat 会让那个位子被永久占住
 execute as @a[tag=ybih_current,scores={ybih.rseat=1..}] run function ybih:room/ttt_release
-# 先确认等待室地板真的砌好了再送人，避免万一没建成把人从高空放下去。
-# 地板是浅灰地毯（见 util/build_wait_room），换地板材质必须同步改这一行。
-# 两条按「人现在离房间多远」分工：外面的人走 room/enter（落位 + 进门提示），
-# 已经在房里的人只重开点击通道 —— 每轮换人都会走到这里，
-# 对里面的人重发一遍进门提示与棋子书就成了刷屏
-execute at @e[tag=ybih_room,limit=1] if block ~ ~ ~ minecraft:light_gray_carpet as @a[tag=ybih_player,tag=!ybih_current,distance=13..] run function ybih:room/enter
-execute at @e[tag=ybih_room,limit=1] if block ~ ~ ~ minecraft:light_gray_carpet as @a[tag=ybih_player,tag=!ybih_current,distance=..12] run function ybih:room/enter_reopen
+# 验证房间基准格已建好；同一批入场沿用这次定位。
+execute at @e[tag=ybih_room,tag=!ybih_room_retiring,limit=1] if block ~ ~ ~ minecraft:{{WAIT_ROOM_CARPET}} run function ybih:room/gather
 title @a[tag=ybih_current] title {{TXT_S}}轮到你了{{TXT_M}}gold{{TXT_E}}
 title @a[tag=ybih_current] subtitle {{TXT_S}}藏好你的按钮{{TXT_E}}
 tellraw @a[tag=ybih_player,tag=!ybih_current] {{TXT_S}}有人在藏按钮，请稍候{{TXT_M}}gray{{TXT_E}}

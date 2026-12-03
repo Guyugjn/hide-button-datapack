@@ -9,7 +9,7 @@ execute unless score #confirm ybih.config matches 1.. run scoreboard players set
 # 那些按钮根本找不到，于是人人拿满保底分、全员并列，这一局还会先白耗完倒计时才结算
 execute unless score #border_on ybih.config matches 0.. run scoreboard players set #border_on ybih.config 1
 execute unless score #border_r ybih.config matches 0.. run scoreboard players set #border_r ybih.config 80
-execute unless score #hint_range ybih.config matches 1.. run scoreboard players set #hint_range ybih.config 10
+execute unless score #hint_range ybih.config matches 1.. run scoreboard players set #hint_range ybih.config {{HINT_RANGE_DEFAULT}}
 execute unless score #showcase_on ybih.config matches 0.. run scoreboard players set #showcase_on ybih.config 1
 # 旧版本的 150 / 200 档已经取消，落到新档位的上限 100
 execute if score #border_r ybih.config matches 150.. run scoreboard players set #border_r ybih.config 100
@@ -172,10 +172,8 @@ scoreboard players set #hd_axis ybih.config 0
 scoreboard players set #hd_pid ybih.config 0
 
 # 搜寻期的局势统计（见 game/points_count）：
-#   #points_left  场上还没被取走的分总和
 #   #unfound_count 一次都没被按过的按钮数（保底窗口还开着的那些）
-#   #unfound_prev 上一秒的值，用来抓「刚刚全被找到」这个转折
-scoreboard players set #points_left ybih.config 0
+#   #unfound_prev 上一秒的值，用来识别未找到的有效按钮数何时归零
 scoreboard players set #dyn_remaining ybih.config 0
 scoreboard players set #unfound_count ybih.config 0
 scoreboard players set #unfound_prev ybih.config -1

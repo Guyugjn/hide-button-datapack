@@ -1,7 +1,10 @@
 // ybih 数据包构建配置：定义 3 个分版本包的差异
 // 运行 node tools/build.mjs 生成 dist/ 下的产物
 
-import { HINT_RADII } from './book.mjs';
+import { BORDER_RADII, HINT_RADII } from './book.mjs';
+export { BORDER_RADII } from './book.mjs';
+
+export const WAIT_ROOM_CARPET = 'light_gray_carpet';
 
 // 按钮材质清单（按 Minecraft 版本加入顺序）
 const BASE_MATERIALS = [
@@ -76,13 +79,12 @@ export const TEXT_JSON = {
   BTN_TTT_AGAIN:
     '{"text":"【再来一局】","color":"green","clickEvent":{"action":"run_command","value":"/trigger ybih.trigger set 32"}}',
   SCORE_MYRANK: '{"score":{"name":"#my_rank","objective":"ybih.config"}}',
-  // 保底分与局势：藏到底的人数、每人拿几分、搜寻期场上还剩多少分。
+  // 保底分与局势：藏到底的人数、每人拿几分、搜寻期还剩多少次领取。
   // 两种方言各写一份 —— 漏掉一份会让那个包的文案变成字面量
   SCORE_BONUS_COUNT: '{"score":{"name":"#bonus_count","objective":"ybih.config"}}',
   SCORE_BONUS_TOTAL: '{"score":{"name":"#bonus_total","objective":"ybih.config"}}',
   SCORE_BONUS_AMT: '{"score":{"name":"#bonus_amt","objective":"ybih.config"}}',
   SCORE_BONUS_HALF: '{"score":{"name":"#bonus_half","objective":"ybih.config"}}',
-  SCORE_POINTS: '{"score":{"name":"#points_left","objective":"ybih.config"}}',
   SCORE_DYN: '{"score":{"name":"#dyn_remaining","objective":"ybih.config"}}',
   SCORE_HINTBAND: '{"score":{"name":"#hint_band","objective":"ybih.config"}}',
   SCORE_BTNREMAIN: '{"score":{"name":"#btn_remain","objective":"ybih.config"}}',
@@ -156,7 +158,6 @@ export const TEXT_SNBT = {
   SCORE_BONUS_TOTAL: "{score:{name:'#bonus_total',objective:'ybih.config'}}",
   SCORE_BONUS_AMT: "{score:{name:'#bonus_amt',objective:'ybih.config'}}",
   SCORE_BONUS_HALF: "{score:{name:'#bonus_half',objective:'ybih.config'}}",
-  SCORE_POINTS: "{score:{name:'#points_left',objective:'ybih.config'}}",
   SCORE_DYN: "{score:{name:'#dyn_remaining',objective:'ybih.config'}}",
   SCORE_HINTBAND: "{score:{name:'#hint_band',objective:'ybih.config'}}",
   SCORE_BTNREMAIN: "{score:{name:'#btn_remain',objective:'ybih.config'}}",
@@ -274,16 +275,7 @@ export const SETTING_FUNCS = [
   { name: 'rounds_5', score: '#rounds', value: 5 },
   { name: 'rounds_8', score: '#rounds', value: 8 },
   // 边界半径：只在开局时落到世界上，所以这些设置项不带 after；value 0 表示跟随手动设的尺寸
-  // value 同时是 worldborder set 的换算依据（边长 = 半径 × 2），加到档位表要同步 border_apply
-  { name: 'border_r20', score: '#border_r', value: 20 },
-  { name: 'border_r30', score: '#border_r', value: 30 },
-  { name: 'border_r40', score: '#border_r', value: 40 },
-  { name: 'border_r50', score: '#border_r', value: 50 },
-  { name: 'border_r60', score: '#border_r', value: 60 },
-  { name: 'border_r70', score: '#border_r', value: 70 },
-  { name: 'border_r80', score: '#border_r', value: 80 },
-  { name: 'border_r90', score: '#border_r', value: 90 },
-  { name: 'border_r100', score: '#border_r', value: 100 },
+  ...BORDER_RADII.map((r) => ({ name: `border_r${r}`, score: '#border_r', value: r })),
   // 选「跟随手动」时顺带把手动命令的写法贴出来，等于把帮助入口并进了这一项
   { name: 'border_manual', score: '#border_r', value: 0, after: 'function ybih:config/border_help' },
 ];
@@ -316,6 +308,7 @@ export const PACKS = [
     // 起点取 1.16.2：1.16 / 1.16.1 的格式号是 5，且不认标签里的 required 对象写法，
     // 要覆盖它们得再拆一版标签，收益不抵复杂度
     minVersion: '1.16.2',
+    maxVersion: '1.20.4',
     mcmeta: {
       pack_format: 6,
       supported_formats: { min_inclusive: 6, max_inclusive: 26 },
@@ -334,9 +327,9 @@ export const PACKS = [
     materials: [...BASE_MATERIALS],
     give: giveLegacy,
     bookStyle: 'legacy',
-    // 1.16–1.20.4 一律读复数目录；单数那份是冗余备份，留着无害
+    // 1.16–1.20.4 一律读复数目录。
     pluralFunctions: true,
-    singularFunctions: true,
+    singularFunctions: false,
     // 标签与进度目录在 1.21 才改名，本包区间内都是复数
     pluralTags: true,
     singularTags: false,
@@ -350,6 +343,7 @@ export const PACKS = [
     label: '1.20.5 – 1.21.4',
     versions: '1.20.5、1.20.6、1.21、1.21.1、1.21.2、1.21.3、1.21.4',
     minVersion: '1.20.5',
+    maxVersion: '1.21.4',
     mcmeta: {
       pack_format: 41,
       supported_formats: { min_inclusive: 41, max_inclusive: 61 },
@@ -386,6 +380,7 @@ export const PACKS = [
     label: '1.21.5 – 26.2',
     versions: '1.21.5 至 1.21.11、26.1、26.2',
     minVersion: '1.21.5',
+    maxVersion: '26.2',
     mcmeta: {
       pack_format: 71,
       supported_formats: { min_inclusive: 71, max_inclusive: 107 },

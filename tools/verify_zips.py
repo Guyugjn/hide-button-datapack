@@ -1,103 +1,174 @@
 #!/usr/bin/env python3
-"""校验 dist/ 下三个数据包 zip 的健康度。
+"""校验 dist/ 的预期 ZIP、CRC、各版本的核心入口及产物新鲜度。
 
-判定项（缺一不可）：
-  · CRC 完好 —— 只有会校验 CRC 的工具才认得出损坏，资源管理器与 Expand-Archive 不会
-  · pack.mcmeta 位于 zip 根部 —— 多套一层目录游戏就读不到，表现为数据包列表里看不见
-  · 三个包齐全，且各自条目数落在合理范围
-  · 产物比源文件新 —— 这一条专门拦「旧产物冒充新产物」：结构检查全过、
-    但内容是上一次构建留下的，跑完这个脚本就拿去部署等于白测一轮
-
-    源文件必须同时算上 src/ 与 tools/：**生成器全在 tools/ 里**
-    （build.mjs 铺出绝大部分函数，ttt.mjs 铺出全部棋类函数），
-    只盯 src/ 的话，改了生成器却不重新构建，这里会照样放行 ——
-    dist/ 里躺着的还是旧产物，而校验一路绿灯
-
-用法：python3 tools/verify_zips.py
-
-退出码：全部通过为 0，任何一项不通过为 1（可直接接进 CI 或 && 串联）。
+用法：python3 tools/verify_zips.py（需要 Node.js 读取构建器的产物清单）。
+构建和校验均成功后，才可使用 dist/ 中的整套产物。
 """
 
 import datetime
-import glob
+import json
 import os
+from pathlib import Path
+import subprocess
 import sys
 import zipfile
+import zlib
 
-EXPECTED = [
-    "ybih-1.16.2-1.20.4.zip",
-    "ybih-1.20.5-1.21.4.zip",
-    "ybih-1.21.5-26.2.zip",
-]
-
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DIST = os.path.join(ROOT, "dist")
-# 产物由这两处共同决定，新鲜度必须两处都看：
-#   src/   手写的函数、进度、标签
-#   tools/ 构建脚本与生成器（改这里同样会让 dist/ 过期）
-SOURCE_DIRS = [os.path.join(ROOT, "src"), os.path.join(ROOT, "tools")]
+ROOT = Path(__file__).resolve().parent.parent
+DIST = ROOT / 'dist'
+SOURCE_DIRS = [ROOT / 'src', ROOT / 'tools']
+FUNCTION_DIRS = {'function', 'functions'}
 
 
 def stamp(mtime):
-    return datetime.datetime.fromtimestamp(mtime).strftime("%Y-%m-%d %H:%M:%S")
+    return datetime.datetime.fromtimestamp(mtime).strftime('%Y-%m-%d %H:%M:%S')
+
+
+def artifact_specs():
+    result = subprocess.run(
+        ['node', str(ROOT / 'tools' / 'build.mjs'), '--list-artifacts'],
+        check=False, capture_output=True, encoding='utf-8', errors='replace',
+    )
+    if result.returncode:
+        raise ValueError(f'无法读取构建清单：{result.stderr.strip() or result.returncode}')
+    specs = json.loads(result.stdout)
+    if not isinstance(specs, list) or not specs:
+        raise ValueError('构建清单没有声明任何产物')
+    expected = {}
+    for spec in specs:
+        name, dirs = spec['name'], spec['functionDirs']
+        if (not isinstance(name, str) or Path(name).name != name or not name.endswith('.zip')
+                or name in expected or not isinstance(dirs, list) or not dirs
+                or not set(dirs) <= FUNCTION_DIRS):
+            raise ValueError(f'构建清单包含无效条目：{spec}')
+        expected[name] = set(dirs)
+    return expected
 
 
 def newest_source():
-    """返回源目录下最近一次修改的（路径, mtime）；读不到时返回 None。"""
+    """返回两个输入目录下最近一次修改的（路径, mtime）。"""
     newest = None
     for source_dir in SOURCE_DIRS:
-        for dirpath, _dirnames, filenames in os.walk(source_dir):
-            for fn in filenames:
-                full = os.path.join(dirpath, fn)
-                try:
-                    mtime = os.path.getmtime(full)
-                except OSError:
-                    continue  # 遍历途中文件被删掉，跳过即可
+        if not source_dir.is_dir():
+            raise OSError(f'找不到源目录 {source_dir.name}/')
+        def raise_walk_error(error):
+            raise error
+
+        for dirpath, dirnames, filenames in os.walk(source_dir, onerror=raise_walk_error):
+            if '__pycache__' in dirnames:
+                dirnames.remove('__pycache__')
+            for name in filenames:
+                path = Path(dirpath) / name
+                mtime = path.stat().st_mtime
                 if newest is None or mtime > newest[1]:
-                    newest = (full, mtime)
+                    newest = (path, mtime)
+    if newest is None:
+        raise OSError('src/ 与 tools/ 中没有源文件')
     return newest
 
 
-errors = []
+def verify_zip(path, dirs, src_newest, errors):
+    name = path.name
+    if not path.is_file():
+        errors.append(f'缺少产物：{name}')
+        return
 
-src_newest = newest_source()
-if src_newest is None:
-    errors.append("读不到源文件目录 src/ 与 tools/，无法判断产物新旧")
-else:
-    print("源文件最新改动：%s（%s）" % (os.path.relpath(src_newest[0], ROOT), stamp(src_newest[1])))
+    try:
+        with zipfile.ZipFile(path) as archive:
+            bad = archive.testzip()
+            if bad is not None:
+                errors.append(f'{name} CRC 损坏：{bad}')
+            entries = {entry.filename: entry for entry in archive.infolist()}
+            if len(entries) != len(archive.infolist()):
+                errors.append(f'{name} 包含重复条目')
 
-for name in EXPECTED:
-    path = os.path.join(DIST, name)
-    if not os.path.isfile(path):
-        errors.append(f"缺少产物：{name}")
-        continue
+            def required_file(entry):
+                info = entries.get(entry)
+                if info is None or info.is_dir() or not info.file_size:
+                    errors.append(f'{name} 缺少非空文件：{entry}')
+                    return None
+                if entry == bad:
+                    return None
+                return archive.read(info).decode('utf-8')
 
-    with zipfile.ZipFile(path) as z:
-        bad = z.testzip()
-        if bad is not None:
-            errors.append(f"{name} CRC 损坏：{bad}")
-        names = z.namelist()
-        if "pack.mcmeta" not in names:
-            errors.append(f"{name} 的 pack.mcmeta 不在根部")
-        if not any(n.startswith("data/") for n in names):
-            errors.append(f"{name} 里没有 data/ 目录")
-        print(f"{name}: {len(names)} 条目, {os.path.getsize(path)} 字节, CRC {'OK' if bad is None else 'BAD'}")
+            def required_json(entry, field, predicate):
+                text = required_file(entry)
+                if text is None:
+                    return
+                try:
+                    data = json.loads(text)
+                except json.JSONDecodeError as error:
+                    errors.append(f'{name} 中 {entry} 不是合法 JSON：{error}')
+                    return
+                if not isinstance(data, dict) or not predicate(data.get(field)):
+                    errors.append(f'{name} 中 {entry} 的 {field} 内容不符合预期')
 
-    # 新鲜度：产物若早于 src/ 最近改动，说明它是上一次构建留下的旧包
-    if src_newest is not None and os.path.getmtime(path) < src_newest[1]:
-        errors.append(
-            "%s 比源文件旧（产物 %s < 源 %s %s）—— 请重新运行 node tools/build.mjs"
-            % (name, stamp(os.path.getmtime(path)), os.path.relpath(src_newest[0], ROOT), stamp(src_newest[1]))
-        )
+            required_json('pack.mcmeta', 'pack', lambda pack: isinstance(pack, dict) and bool(pack))
+            for folder in sorted(dirs):
+                for entry in ('load', 'tick'):
+                    required_json(
+                        f'data/minecraft/tags/{folder}/{entry}.json', 'values',
+                        lambda values: isinstance(values, list) and f'ybih:{entry}' in values,
+                    )
+                    function_path = f'data/ybih/{folder}/{entry}.mcfunction'
+                    text = required_file(function_path)
+                    if text is not None and not any(
+                        line.strip() and not line.lstrip().startswith('#') for line in text.splitlines()
+                    ):
+                        errors.append(f'{name} 中 {function_path} 没有可执行命令')
 
-extra = [os.path.basename(p) for p in glob.glob(os.path.join(DIST, "*")) if os.path.basename(p) not in EXPECTED]
-if extra:
-    errors.append(f"dist/ 里有非预期条目：{', '.join(sorted(extra))}")
+            for folder in sorted(FUNCTION_DIRS - dirs):
+                for prefix in (f'data/minecraft/tags/{folder}/', f'data/ybih/{folder}/'):
+                    if any(entry == prefix.rstrip('/') or entry.startswith(prefix) for entry in entries):
+                        errors.append(f'{name} 含有本版本不使用的目录：{prefix}')
 
-if errors:
-    print("\n校验失败：", file=sys.stderr)
-    for e in errors:
-        print(f"  - {e}", file=sys.stderr)
-    sys.exit(1)
+            print(f"{name}: {len(entries)} 条目, {path.stat().st_size} 字节, CRC {'OK' if bad is None else 'BAD'}")
 
-print("\n全部通过。")
+        mtime = path.stat().st_mtime
+        if src_newest is not None and mtime < src_newest[1]:
+            source, source_mtime = src_newest
+            errors.append(
+                f'{name} 比源文件旧（产物 {stamp(mtime)} < 源 {source.relative_to(ROOT)} '
+                f'{stamp(source_mtime)}）—— 请重新运行 node tools/build.mjs'
+            )
+    except (OSError, ValueError, RuntimeError, EOFError, zipfile.BadZipFile, zlib.error) as error:
+        errors.append(f'{name} 无法读取 ZIP 或核心入口：{error}')
+
+
+def main():
+    try:
+        expected = artifact_specs()
+    except (OSError, ValueError, TypeError, KeyError) as error:
+        print(f'校验失败：{error}', file=sys.stderr)
+        return 1
+
+    errors = []
+    src_newest = None
+    try:
+        src_newest = newest_source()
+        source, mtime = src_newest
+        print(f'源文件最新改动：{source.relative_to(ROOT)}（{stamp(mtime)}）')
+    except OSError as error:
+        errors.append(f'读不到源文件，无法比较新鲜度：{error}')
+
+    for name, dirs in expected.items():
+        verify_zip(DIST / name, dirs, src_newest, errors)
+
+    try:
+        extra = sorted(path.name for path in DIST.iterdir() if path.name not in expected)
+        if extra:
+            errors.append(f'dist/ 里有非预期条目：{", ".join(extra)}')
+    except OSError as error:
+        errors.append(f'无法读取 dist/：{error}')
+
+    if errors:
+        print('\n校验失败：', file=sys.stderr)
+        for error in errors:
+            print(f'  - {error}', file=sys.stderr)
+        return 1
+    print('\n全部通过。')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

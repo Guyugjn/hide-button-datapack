@@ -1,6 +1,17 @@
 # 构建产物：由 tools/build.mjs 生成，不纳入版本管理。
 # 发布走 GitHub Release，附件由 CI 自动打包。
 dist/
+/.ybih-build-lock/
+
+# 本地审查报告与代理索引，不随项目源码发布。
+/.logistics/
+/docs/logistics/
+/.aoci/
+/AGENTS.md
+/aoci.txt
+/aoci.code.txt
+/aoci.meta.txt
+/aoci.database.txt
 
 # 验收单：仅本地填写使用，不纳入版本管理。
 ybih_test_checklist.txt
@@ -25,6 +36,12 @@ node_modules/
 npm-debug.log*
 yarn-error.log*
 pnpm-debug.log*
+__pycache__/
+
+# 本地环境配置不上传；允许提交不含凭据的模板。
+.env
+.env.*
+!.env.example
 
 # 临时文件
 *.tmp
