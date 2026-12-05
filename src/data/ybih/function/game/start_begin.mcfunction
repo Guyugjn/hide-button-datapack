@@ -31,9 +31,9 @@ tag @a remove ybih_ranked
 tag @a remove ybih_spec_once
 
 # 随机选取最多 30 名参赛者，其余玩家由观战接管处理
-execute as @a[gamemode=!spectator,sort=random,limit=30] run function ybih:player/join_game
+execute as @a[gamemode=!spectator,sort=random,limit={{MAX_PLAYERS}}] run function ybih:player/join_game
 execute as @a[tag=!ybih_player] run scoreboard players set @s ybih.id 0
-execute if score #next_id ybih.config matches 31.. run tellraw @a[tag=!ybih_player,gamemode=!spectator] {{TXT_S}}本局参赛名额已满，你将以观众身份观战{{TXT_M}}yellow{{TXT_E}}
+execute if score #next_id ybih.config matches {{MAX_PLAYERS_PLUS_ONE}}.. run tellraw @a[tag=!ybih_player,gamemode=!spectator] {{TXT_S}}本局参赛名额已满，你将以观众身份观战{{TXT_M}}yellow{{TXT_E}}
 
 # 对局期间不吃饥饿也不受伤，名单以这一 tick 定下来的参与者为准
 execute as @a[tag=ybih_player] run function ybih:player/apply_buff

@@ -17,16 +17,16 @@
 # 而账已结清时这两个值会是上一个人（上一 tick）留下的，照着它们判就会误扣
 scoreboard players set #owed_now ybih.config 0
 scoreboard players set #owed_bit ybih.config 0
-execute if score @s ybih.id matches 1..30 run scoreboard players operation #owed_bit ybih.config = @s ybih.bit
+execute if score @s ybih.id matches 1..{{MAX_PLAYERS}} run scoreboard players operation #owed_bit ybih.config = @s ybih.bit
 scoreboard players operation #owed_pow ybih.config = #owed_bit ybih.config
 scoreboard players operation #owed_pow ybih.config *= #c2 ybih.config
 
-# 取模这一步也带 #owed_bit 的守卫：编号 > 30 时 #owed_pow 是 0，
+# 取模这一步也带 #owed_bit 的守卫：编号超过参赛上限 时 #owed_pow 是 0，
 # 而「对 0 取模」会是一条失败命令，没必要让它出现在函数里
 execute if score #owed_bit ybih.config matches 1.. run scoreboard players operation #owed_now ybih.config = #owed ybih.config
 execute if score #owed_bit ybih.config matches 1.. run scoreboard players operation #owed_now ybih.config %= #owed_pow ybih.config
 
-# 判定用的是位图取模，与 button/award_grant 同一套：编号 > 30 时 #owed_bit 为 0，
+# 判定用的是位图取模，与 button/award_grant 同一套：编号超过参赛上限 时 #owed_bit 为 0，
 # 那种人本来就记不进账（与位图上限一致），这里自然跳过
 execute if score #state ybih.config matches 1..4 if score #owed_bit ybih.config matches 1.. if score #owed_now ybih.config >= #owed_bit ybih.config run scoreboard players remove @s ybih.score 1
 execute if score #state ybih.config matches 1..4 if score #owed_bit ybih.config matches 1.. if score #owed_now ybih.config >= #owed_bit ybih.config run scoreboard players set @s ybih.turn 1

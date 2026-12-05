@@ -36,7 +36,7 @@ execute if score #hide_found ybih.config matches 0 run scoreboard players operat
 execute if score #hide_found ybih.config matches 0 run function ybih:game/owed_bit
 execute if score #hide_found ybih.config matches 0 if score #owed_bit ybih.config matches 1.. run scoreboard players operation #owed ybih.config += #owed_bit ybih.config
 
-execute as @a[tag=ybih_current,tag=ybih_player] if score @s ybih.id = #hide_id ybih.config if score @s ybih.era = #era ybih.config run clear @s #minecraft:buttons
+execute as @a[tag=ybih_current,tag=ybih_player] if score @s ybih.id = #hide_id ybih.config if score @s ybih.era = #era ybih.config run clear @s {{OWNED_BUTTONS}}
 execute as @e[tag=ybih_pending] if score @s ybih.era = #era ybih.config if score @s ybih.t_epoch = #round ybih.config if score @s ybih.owner_id = #hide_id ybih.config run function ybih:button/retract_pending
 tag @e[tag=ybih_pending_pick] remove ybih_pending_pick
 

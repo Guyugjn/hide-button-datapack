@@ -2,13 +2,13 @@
 
 scoreboard players set #state ybih.config 3
 scoreboard players operation #timer ybih.config = #search_time ybih.config
-scoreboard players operation #hint_timer ybih.config = #hint_period ybih.config
 scoreboard players set #actionbar_timer ybih.config 20
 
 # 残局门槛：搜寻剩余时间降到这个值时，提示开始减半并补报方位（见 hint_all / hint_one）。
 # 取总时长的三分之一 —— 最后三分之一才是「快要结束了，得收敛」的那段
 scoreboard players operation #late_from ybih.config = #search_time ybih.config
 scoreboard players operation #late_from ybih.config /= #c3 ybih.config
+function ybih:game/hint_rearm
 # 上一秒的「没被找到的按钮数」置 -1：保底窗口关闭的播报靠「1.. → 0」这个转折来抓，
 # 开局先给一个不可能的负数，免得搜寻刚开场那一次比较就误报
 scoreboard players set #unfound_prev ybih.config -1

@@ -16,4 +16,4 @@ kill @e[tag=ybih_new,tag=!ybih_pending]
 # 旧等待标记没有可靠的票据所有权，只删除标记。
 kill @e[tag=ybih_wait]
 scoreboard players set #button_count ybih.config 0
-clear @a #minecraft:buttons
+clear @a {{OWNED_BUTTONS}}

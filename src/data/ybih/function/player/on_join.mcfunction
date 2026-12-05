@@ -23,8 +23,8 @@ execute if entity @s[tag=ybih_current] run function ybih:player/reconcile_curren
 # 而欠账极少发生，没欠账时不该陪着跑那几十条位掩码分派。
 # 结账的细节（暂存归零、位掩码、取模、三条动作）都在 player/owed_settle 里
 execute if entity @s[tag=ybih_player] if score #owed ybih.config matches 1.. run function ybih:player/owed_settle
-# 只向本局身份结清本局账本；局外或旧局身份不可领取。
-execute if score #state ybih.config matches 1..4 if score #bp_sum ybih.config matches 1.. if score #bp_era ybih.config = #era ybih.config if entity @s[tag=ybih_player] if score @s ybih.era = #era ybih.config run function ybih:player/bonus_settle
+# 只向本局身份结清本局账本；修订未变时，不再重复查找该玩家的账目。
+execute if score #state ybih.config matches 1..4 if score #bp_sum ybih.config matches 1.. if score #bp_era ybih.config = #era ybih.config if entity @s[tag=ybih_player,scores={ybih.id=1..{{MAX_PLAYERS}}}] if score @s ybih.era = #era ybih.config unless score @s ybih.bp_seen = #bp_rev ybih.config run function ybih:player/bonus_settle
 
 # 欠账可能写入已藏状态，因此必须先还账、再按轮次清理过期状态。
 execute if score #state ybih.config matches 1..4 if entity @s[tag=ybih_player] if score #mode ybih.config matches 1 unless score @s ybih.t_epoch = #round ybih.config run function ybih:player/turn_reconcile

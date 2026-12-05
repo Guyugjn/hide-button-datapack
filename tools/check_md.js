@@ -28,7 +28,7 @@ for (let i = 1; i < lines.length; i++) {
 // 未闭合标记自身成偶数个的时候。要彻底堵死得做真正的行内强调解析（还要处理 * / _ / 转义 /
 // 行内代码 / 链接），对一个文档格式检查器来说不值得。判定范围已从旧版的「整篇任意两行」
 // 收窄到「同一段内」，两个错误落在不同段落时各报各的，比原来可靠得多，故到此为止。
-let inFence = false;
+let openFence = null;
 let prevHeading = 0;
 let para = []; // 当前段落里 [行号, 该行 ** 个数]
 
@@ -57,13 +57,18 @@ function flushPara() {
 }
 
 lines.forEach((l, i) => {
-  const fence = l.trimStart().startsWith(bt + bt + bt);
-  if (fence) {
-    flushPara(); // 围栏两侧是不同段落，不能跨围栏配对
-    inFence = !inFence;
+  const [, marker, info] = l.trimStart().match(/^(`{3,}|~{3,})([\s\S]*)$/) || [];
+  if (openFence) {
+    if (marker?.[0] === openFence[0] && marker.length >= openFence.length && info.trim() === '') {
+      openFence = null;
+    }
     return;
   }
-  if (inFence) return;
+  if (marker && (marker[0] !== bt || !info.includes(bt))) {
+    flushPara(); // 围栏两侧是不同段落，不能跨围栏配对
+    openFence = marker;
+    return;
+  }
 
   // 空行断开段落；代码块里的星号是正文，压根不参与配对（上面已 return）
   if (l.trim() === '') {
@@ -96,7 +101,7 @@ lines.forEach((l, i) => {
 
 flushPara();
 
-if (inFence) {
+if (openFence) {
   console.log('代码围栏未闭合');
   issues++;
 }

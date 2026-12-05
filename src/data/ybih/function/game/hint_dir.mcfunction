@@ -8,9 +8,7 @@
 # 拆开是因为方位判定要读按钮坐标，而按钮坐标只在 as @e 的上下文里取得对 ——
 # 一个是玩家、一个是标记，混在一个文件里很容易写错原点
 #
-# **坐标一律不乘 100**：border_edge_check 那套 ×100 定标是为了比较「格 × 100」的
-# 两位小数，代价是坐标接近 ±3×10⁷ 时会撞 int32 回绕（那里专门写了注释）。
-# 方位判定只需要符号与量级，整数部分完全够用，不缩放就直接绕开这个风险
+# 方位判定只需要相对方向和两轴量级，沿用整数坐标。
 
 # 玩家坐标（整数部分够用）与编号。编号要传下去：hint_dir_cmp 跑在按钮标记身上，
 # 发文案时得靠它把玩家选回来（@s 在那个上下文里是盔甲架）
@@ -27,12 +25,7 @@ execute store result score #hd_pz ybih.config run data get entity @s Pos[2]
 #
 # 按候选标签本身清理，避免失去有效按钮身份的标记继续参与方位选择。
 tag @e[tag=ybih_near] remove ybih_near
-execute if score #hint_band ybih.config matches 5 as @e[tag=ybih_button,distance=..5] if score @s ybih.era = #era ybih.config run function ybih:game/hint_dir_pick
-execute if score #hint_band ybih.config matches 10 as @e[tag=ybih_button,distance=..10] if score @s ybih.era = #era ybih.config run function ybih:game/hint_dir_pick
-execute if score #hint_band ybih.config matches 15 as @e[tag=ybih_button,distance=..15] if score @s ybih.era = #era ybih.config run function ybih:game/hint_dir_pick
-execute if score #hint_band ybih.config matches 20 as @e[tag=ybih_button,distance=..20] if score @s ybih.era = #era ybih.config run function ybih:game/hint_dir_pick
-execute if score #hint_band ybih.config matches 30 as @e[tag=ybih_button,distance=..30] if score @s ybih.era = #era ybih.config run function ybih:game/hint_dir_pick
-execute if score #hint_band ybih.config matches 50 as @e[tag=ybih_button,distance=..50] if score @s ybih.era = #era ybih.config run function ybih:game/hint_dir_pick
+function ybih:game/hint_dir_candidates
 
 # 挑最近的那个算方位。sort=nearest 的参考点是执行位置 —— 此刻还停在玩家身上，正是我们要的
 execute as @e[tag=ybih_near,limit=1,sort=nearest] run function ybih:game/hint_dir_cmp

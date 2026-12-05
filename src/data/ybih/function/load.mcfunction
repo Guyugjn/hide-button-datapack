@@ -3,6 +3,7 @@
 scoreboard objectives add ybih.config dummy
 scoreboard objectives add ybih.id dummy
 scoreboard objectives add ybih.bit dummy
+scoreboard objectives add ybih.bp_seen dummy
 scoreboard objectives add ybih.score dummy
 scoreboard objectives add ybih.placed dummy
 scoreboard objectives add ybih.turn dummy

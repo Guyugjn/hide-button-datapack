@@ -13,7 +13,7 @@ tag @e[tag=ybih_pending_pick] remove ybih_pending_pick
 scoreboard players add #button_count ybih.config 1
 scoreboard players set @s ybih.placed 1
 scoreboard players set @s ybih.turn 1
-clear @s #minecraft:buttons
+clear @s {{OWNED_BUTTONS}}
 execute at @s run playsound minecraft:block.note_block.xylophone player @s ~ ~ ~ 0.55 1.32
 tellraw @a [{{SEL_S}}@s{{SEL_E}},{{TXT_S}} 已藏好按钮{{TXT_M}}green{{TXT_E}}]
 function ybih:game/turn_advance

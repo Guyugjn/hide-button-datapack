@@ -6,7 +6,5 @@
 #
 # 藏匿者本人（ybih_current）不参与：轮流模式他在旁观，给他提示等于泄题
 
-execute if score #timer ybih.config <= #late_from ybih.config run scoreboard players operation #hint_timer ybih.config = #hint_period ybih.config
-execute if score #timer ybih.config <= #late_from ybih.config run scoreboard players operation #hint_timer ybih.config /= #c2 ybih.config
-execute if score #timer ybih.config > #late_from ybih.config run scoreboard players operation #hint_timer ybih.config = #hint_period ybih.config
-execute as @a[tag=ybih_player,tag=!ybih_current] at @s run function ybih:game/hint_one
+function ybih:game/hint_rearm
+execute unless score #hint_period ybih.config matches 99999 as @a[tag=ybih_player,tag=!ybih_current] at @s run function ybih:game/hint_one

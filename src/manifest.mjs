@@ -1,8 +1,8 @@
 // ybih 数据包构建配置：定义各版本包的差异
 // 运行 node tools/build.mjs 生成 dist/ 下的产物
 
-import { BORDER_RADII, HINT_RADII } from './book.mjs';
-export { BORDER_RADII } from './book.mjs';
+import { BUTTON_ITEM_MARKER } from './game_rules.mjs';
+export { BORDER_RADII, HINT_RADII, HINT_RANGE_DEFAULT, SETTING_FUNCS } from './settings.mjs';
 
 export const WAIT_ROOM_CARPET = 'orange_carpet';
 export const SEATING_SINCE = '1.19.4';
@@ -72,7 +72,6 @@ export const TEXT_JSON = {
   SCORE_BONUS_HALF: '{"score":{"name":"#bonus_half","objective":"ybih.config"}}',
   SCORE_DYN: '{"score":{"name":"#dyn_remaining","objective":"ybih.config"}}',
   SCORE_HINTBAND: '{"score":{"name":"#hint_band","objective":"ybih.config"}}',
-  SCORE_BTNREMAIN: '{"score":{"name":"#btn_remain","objective":"ybih.config"}}',
 };
 
 export const TEXT_SNBT = {
@@ -120,24 +119,23 @@ export const TEXT_SNBT = {
   SCORE_BONUS_HALF: "{score:{name:'#bonus_half',objective:'ybih.config'}}",
   SCORE_DYN: "{score:{name:'#dyn_remaining',objective:'ybih.config'}}",
   SCORE_HINTBAND: "{score:{name:'#hint_band',objective:'ybih.config'}}",
-  SCORE_BTNREMAIN: "{score:{name:'#btn_remain',objective:'ybih.config'}}",
 };
 
 // 物品语法：legacy=NBT，componentA=1.20.5 组件谓词数组，componentB=1.21.5 组件谓词单元素
 function giveLegacy(material) {
-  return `minecraft:${material}_button{CanPlaceOn:["#ybih:placeable_surfaces"],HideFlags:16}`;
+  return `minecraft:${material}_button{CanPlaceOn:["#ybih:placeable_surfaces"],HideFlags:16,${BUTTON_ITEM_MARKER.slice(1, -1)}}`;
 }
 // 1.20.5–1.21.4：组件值收谓词数组。
 // 「可放置在」由 can_place_on 自己的显示开关控制。
 function giveComponentA(material) {
-  return `minecraft:${material}_button[minecraft:can_place_on={predicates:[{blocks:"#ybih:placeable_surfaces"}],show_in_tooltip:false}]`;
+  return `minecraft:${material}_button[minecraft:can_place_on={predicates:[{blocks:"#ybih:placeable_surfaces"}],show_in_tooltip:false},minecraft:custom_data=${BUTTON_ITEM_MARKER}]`;
 }
 // 1.21.5 起 predicates 层被去掉，组件值直接收方块谓词本身。
 // 写成一层的 map，不写成列表：列表形式实测报 `Not a map`
 // 客户端会把 can_place_on 里的标签展开成全部方块名，提示框会挡住物品名。
 // 1.21.5 起用 tooltip_display 隐藏该组件（hide_additional_tooltip 已被移除）
 function giveComponentB(material) {
-  return `minecraft:${material}_button[minecraft:can_place_on={blocks:"#ybih:placeable_surfaces"},minecraft:tooltip_display={hidden_components:["minecraft:can_place_on"]}]`;
+  return `minecraft:${material}_button[minecraft:can_place_on={blocks:"#ybih:placeable_surfaces"},minecraft:tooltip_display={hidden_components:["minecraft:can_place_on"]},minecraft:custom_data=${BUTTON_ITEM_MARKER}]`;
 }
 
 // 按钮的 12 种朝向状态：注册时记下，破坏后按原状态还原，避免恢复出来的按钮悬空点不到
@@ -158,45 +156,6 @@ export const BUTTON_FACINGS = [
 
 // ── 管理员设置书 ────────────────────────────────────────────────
 
-// 每一个可选数值都生成一个函数：改值之后统一调用反馈函数，保证有点击音效和聊天栏回执
-export const SETTING_FUNCS = [
-  { name: 'prep_5', score: '#prep_time', value: 5 },
-  { name: 'prep_10', score: '#prep_time', value: 10 },
-  { name: 'prep_20', score: '#prep_time', value: 20 },
-  { name: 'prep_30', score: '#prep_time', value: 30 },
-  { name: 'hide_20', score: '#hide_time', value: 20 },
-  { name: 'hide_30', score: '#hide_time', value: 30 },
-  { name: 'hide_45', score: '#hide_time', value: 45 },
-  { name: 'hide_60', score: '#hide_time', value: 60 },
-  { name: 'hide_90', score: '#hide_time', value: 90 },
-  { name: 'hide_120', score: '#hide_time', value: 120 },
-  { name: 'search_180', score: '#search_time', value: 180 },
-  { name: 'search_300', score: '#search_time', value: 300 },
-  { name: 'search_450', score: '#search_time', value: 450 },
-  { name: 'search_600', score: '#search_time', value: 600 },
-  { name: 'search_900', score: '#search_time', value: 900 },
-  { name: 'hint_15', score: '#hint_period', value: 15 },
-  { name: 'hint_30', score: '#hint_period', value: 30 },
-  { name: 'hint_60', score: '#hint_period', value: 60 },
-  { name: 'hint_120', score: '#hint_period', value: 120 },
-  { name: 'hint_off', score: '#hint_period', value: 99999 },
-  // 提示半径：distance=..N 只收字面量、代入不了记分板，档位表在 book.mjs 的 HINT_RADII
-  ...HINT_RADII.map((r) => ({ name: `hint_r${r}`, score: '#hint_range', value: r })),
-  { name: 'show_5', score: '#show_time', value: 5 },
-  { name: 'show_10', score: '#show_time', value: 10 },
-  { name: 'show_15', score: '#show_time', value: 15 },
-  { name: 'show_20', score: '#show_time', value: 20 },
-  { name: 'rounds_1', score: '#rounds', value: 1 },
-  { name: 'rounds_2', score: '#rounds', value: 2 },
-  { name: 'rounds_3', score: '#rounds', value: 3 },
-  { name: 'rounds_5', score: '#rounds', value: 5 },
-  { name: 'rounds_8', score: '#rounds', value: 8 },
-  // 边界半径：只在开局时落到世界上，所以这些设置项不带 after；value 0 表示跟随手动设的尺寸
-  ...BORDER_RADII.map((r) => ({ name: `border_r${r}`, score: '#border_r', value: r })),
-  // 选「跟随手动」时顺带把手动命令的写法贴出来，等于把帮助入口并进了这一项
-  { name: 'border_manual', score: '#border_r', value: 0, after: 'function ybih:config/border_help' },
-];
-
 // 书的排版与文案都在 src/book.mjs，这里只做转出
 export {
   BOOK_TITLE,
@@ -204,8 +163,6 @@ export {
   BOOK_PAGES,
   BOOK_LINES,
   BOOK_LINE_WIDTH,
-  HINT_RADII,
-  HINT_RANGE_DEFAULT,
   bookCommand,
   pageContentRows,
   pageLines,
@@ -218,12 +175,16 @@ const locationList = (block) => JSON.stringify([
 const buttonLocation = { type: 'minecraft:match_block', blocks: '#minecraft:buttons' };
 const placementConditions = (location) => `,"conditions":{"location":${location}}`;
 const modernMaterials = [...BASE_MATERIALS, ...V119_MATERIALS, ...V120_MATERIALS, ...V1214_MATERIALS];
+const skipArrayUse = [
+  'data/ybih/advancement/button_used.json',
+  'data/ybih/function/button/on_use.mcfunction',
+];
 const skipLegacyUse = [
   'data/ybih/advancement/button_used_legacy.json',
   'data/ybih/function/button/on_use_legacy.mcfunction',
 ];
 
-// 1.20.5 之前的共同目录及物品语法。1.19.4 是座位能力分界，不改变按钮材质数量。
+// 1.20.5 之前的共同目录及物品语法；1.20 起改用数组进度。
 const legacyPack = {
   tokens: {
     ...TEXT_JSON,
@@ -253,23 +214,38 @@ export const PACKS = [
       pack_format: 6,
       supported_formats: { min_inclusive: 6, max_inclusive: 10 },
     },
-    skipFiles: ['data/ybih/advancement/button_used.json', 'data/ybih/function/button/on_use.mcfunction'],
+    skipFiles: skipArrayUse,
     // 1.16–1.17 的建筑上限为 255。
     waitRoomY: 245,
   },
   {
     ...legacyPack,
-    id: 'ybih-1.19.4-1.20.4',
-    label: '1.19.4 – 1.20.4',
-    versions: '1.19.4 至 1.20.4',
+    id: 'ybih-1.19.4',
+    label: '1.19.4',
+    versions: '1.19.4',
     minVersion: SEATING_SINCE,
+    maxVersion: SEATING_SINCE,
+    mcmeta: { pack_format: 12 },
+    skipFiles: skipArrayUse,
+    waitRoomY: 245,
+  },
+  {
+    ...legacyPack,
+    id: 'ybih-1.20-1.20.4',
+    label: '1.20 – 1.20.4',
+    versions: '1.20 至 1.20.4',
+    minVersion: '1.20',
     maxVersion: '1.20.4',
     mcmeta: {
-      pack_format: 12,
-      supported_formats: { min_inclusive: 12, max_inclusive: 26 },
+      pack_format: 15,
+      supported_formats: { min_inclusive: 15, max_inclusive: 26 },
     },
-    // 1.19.4 读旧位置谓词，1.20 起改为数组；两份回调不能互撤。
-    skipFiles: [],
+    // 1.20 起放置和按下都需要数组位置条件；此时方块标签字段仍是 tag。
+    tokens: {
+      ...legacyPack.tokens,
+      BUTTON_PLACED_CONDITIONS: placementConditions(locationList({ tag: 'minecraft:buttons' })),
+    },
+    skipFiles: skipLegacyUse,
     // 保持旧包原有高度，便于升级时清除先前的等待室。
     waitRoomY: 245,
   },
@@ -339,6 +315,7 @@ export const PACKS = [
     singularAdv: true,
     waitRoomY: 300,
     overlays: {
+      baseMaxVersion: '26.2',
       legacy: {
         directory: 'format_71_81', formats: [71, 81], min_format: [71, 0], max_format: 81,
       },

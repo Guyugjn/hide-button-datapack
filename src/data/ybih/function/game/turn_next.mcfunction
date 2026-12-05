@@ -17,7 +17,8 @@ execute if entity @a[tag=ybih_current] run scoreboard players set #actionbar_tim
 execute as @a[tag=ybih_current,gamemode=!adventure] run tellraw @s {{TXT_S}}轮到你了，已把你切回冒险模式；本轮结束后你可以再自己换{{TXT_M}}gray{{TXT_E}}
 execute as @a[tag=ybih_current] run gamemode adventure @s
 
-execute as @a[tag=ybih_current] run function ybih:player/give_buttons
+scoreboard players set #hider_ready ybih.config 0
+scoreboard players set #hider_warned ybih.config 0
 execute if entity @a[tag=ybih_current] run function ybih:turn/gather
 execute unless entity @a[tag=ybih_current] run function ybih:game/enter_searching
 

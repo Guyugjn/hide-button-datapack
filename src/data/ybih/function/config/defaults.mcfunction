@@ -63,7 +63,6 @@ scoreboard players set #seekers_total ybih.config 0
 # 按钮递减后的余额：与 #gained（这次拿到的分）分开记，不要互相覆盖
 scoreboard players set #btn_left ybih.config 0
 # 本次取走后还剩几份：按下播报要它，由 award_score 在递减之前算好
-scoreboard players set #btn_remain ybih.config 0
 # 按下播报用：#press_live 物主在不在线（决定走带名字还是不带名字那版）
 scoreboard players set #press_live ybih.config 0
 # 射线锁定按钮时暂存读到的编号
@@ -216,6 +215,7 @@ scoreboard players set #buff_timer ybih.config 20
 scoreboard players set #c10 ybih.config 10
 scoreboard players set #c20 ybih.config 20
 scoreboard players set #c60 ybih.config 60
+scoreboard players set #c16 ybih.config 16
 scoreboard players set #c100 ybih.config 100
 scoreboard players set #c2 ybih.config 2
 # 求三分之一（残局门槛 #late_from）用

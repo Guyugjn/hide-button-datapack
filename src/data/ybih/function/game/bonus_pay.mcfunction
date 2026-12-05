@@ -17,5 +17,5 @@ execute if score #bonus_owner ybih.config matches 1.. as @a[tag=ybih_player] if 
 execute if score #bonus_owner ybih.config matches 1.. as @a[tag=ybih_player] if score @s ybih.era = #era ybih.config if score @s ybih.id = #bonus_owner ybih.config run scoreboard players operation @s ybih.score += #bonus_amt ybih.config
 execute if score #bonus_owner ybih.config matches 1.. as @a[tag=ybih_player] if score @s ybih.era = #era ybih.config if score @s ybih.id = #bonus_owner ybih.config run tellraw @s [{{TXT_S}}你的按钮一次都没被找到，保底 +{{TXT_E}},{{SCORE_BONUS_AMT}},{{TXT_S}} 分{{TXT_M}}gold{{TXT_E}}]
 execute if score #bonus_got ybih.config matches 1 run scoreboard players add #bonus_count ybih.config 1
-execute if score #bonus_got ybih.config matches 0 if score #bonus_owner ybih.config matches 1..30 if score #bp_era ybih.config = #era ybih.config run scoreboard players operation #bonus_credit ybih.config = #bonus_amt ybih.config
-execute if score #bonus_got ybih.config matches 0 if score #bonus_owner ybih.config matches 1..30 if score #bp_era ybih.config = #era ybih.config run function ybih:game/bonus_enqueue
+execute if score #bonus_got ybih.config matches 0 if score #bonus_owner ybih.config matches 1..{{MAX_PLAYERS}} if score #bp_era ybih.config = #era ybih.config run scoreboard players operation #bonus_credit ybih.config = #bonus_amt ybih.config
+execute if score #bonus_got ybih.config matches 0 if score #bonus_owner ybih.config matches 1..{{MAX_PLAYERS}} if score #bp_era ybih.config = #era ybih.config run function ybih:game/bonus_enqueue
