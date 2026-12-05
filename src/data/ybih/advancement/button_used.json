@@ -3,14 +3,7 @@
     "used": {
       "trigger": "minecraft:{{USE_TRIGGER}}",
       "conditions": {
-        "location": [
-          {
-            "condition": "minecraft:location_check",
-            "predicate": {
-              "block": {{BTN_BLOCK_PRED}}
-            }
-          }
-        ]
+        "location": {{BUTTON_USE_LOCATION}}
       }
     }
   },

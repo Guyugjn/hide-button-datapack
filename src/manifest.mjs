@@ -1,10 +1,11 @@
-// ybih 数据包构建配置：定义 3 个分版本包的差异
+// ybih 数据包构建配置：定义各版本包的差异
 // 运行 node tools/build.mjs 生成 dist/ 下的产物
 
 import { BORDER_RADII, HINT_RADII } from './book.mjs';
 export { BORDER_RADII } from './book.mjs';
 
-export const WAIT_ROOM_CARPET = 'light_gray_carpet';
+export const WAIT_ROOM_CARPET = 'orange_carpet';
+export const SEATING_SINCE = '1.19.4';
 
 // 按钮材质清单（按 Minecraft 版本加入顺序）
 const BASE_MATERIALS = [
@@ -62,22 +63,6 @@ export const TEXT_JSON = {
     '{"text":"【取消重放】","color":"red","clickEvent":{"action":"run_command","value":"/trigger ybih.trigger set 2"}}',
   BTN_SHOW_SKIP:
     '{"text":"【投票跳过】","color":"gold","clickEvent":{"action":"run_command","value":"/trigger ybih.trigger set 53"}}',
-  // 等待室的常驻入口：11 刷新名单 / 12 离座 / 13 重贴棋盘
-  BTN_TTT_REFRESH:
-    '{"text":"【刷新名单】","color":"gold","clickEvent":{"action":"run_command","value":"/trigger ybih.trigger set 11"}}',
-  BTN_TTT_LEAVE:
-    '{"text":"【离座】","color":"dark_red","clickEvent":{"action":"run_command","value":"/trigger ybih.trigger set 12"}}',
-  BTN_TTT_BOARD:
-    '{"text":"【看棋盘】","color":"dark_purple","clickEvent":{"action":"run_command","value":"/trigger ybih.trigger set 13"}}',
-  // 邀请流程的四步：同意 / 拒绝 / 取消自己发出的邀请 / 原地再来一局
-  BTN_TTT_ACCEPT:
-    '{"text":"【同意】","color":"green","clickEvent":{"action":"run_command","value":"/trigger ybih.trigger set 29"}}',
-  BTN_TTT_DECLINE:
-    '{"text":"【拒绝】","color":"red","clickEvent":{"action":"run_command","value":"/trigger ybih.trigger set 30"}}',
-  BTN_TTT_CANCEL:
-    '{"text":"【取消邀请】","color":"gray","clickEvent":{"action":"run_command","value":"/trigger ybih.trigger set 31"}}',
-  BTN_TTT_AGAIN:
-    '{"text":"【再来一局】","color":"green","clickEvent":{"action":"run_command","value":"/trigger ybih.trigger set 32"}}',
   SCORE_MYRANK: '{"score":{"name":"#my_rank","objective":"ybih.config"}}',
   // 保底分与局势：藏到底的人数、每人拿几分、搜寻期还剩多少次领取。
   // 两种方言各写一份 —— 漏掉一份会让那个包的文案变成字面量
@@ -88,16 +73,6 @@ export const TEXT_JSON = {
   SCORE_DYN: '{"score":{"name":"#dyn_remaining","objective":"ybih.config"}}',
   SCORE_HINTBAND: '{"score":{"name":"#hint_band","objective":"ybih.config"}}',
   SCORE_BTNREMAIN: '{"score":{"name":"#btn_remain","objective":"ybih.config"}}',
-  // 九宫格的两种棋子与一格空白。棋盘要在聊天栏逐行重贴，棋子用静态文本，
-  // 空格才是可点的按钮。两种方言各写一份，生成器只引用记号。
-  //
-  // **三者的显示宽度必须完全一致**，否则同一行里三种格子宽度不同，左对齐就会错位：
-  // 聊天栏没有制表位，列对得齐全靠每格占一样宽。这里统一成「全角括号 + 全角符号」= 27 像素，
-  // 数字也用全角（半角数字只有 6 像素，与全角符号的 9 像素不一样宽）。
-  // 改这几个记号时必须三个一起改，改完照 F33b 验收
-  TTT_X: '{"text":"【✕】","color":"red"}',
-  TTT_O: '{"text":"【◯】","color":"aqua"}',
-  TTT_SP: '{"text":"【　】"}',
 };
 
 export const TEXT_SNBT = {
@@ -138,21 +113,6 @@ export const TEXT_SNBT = {
     "{text:'【取消重放】',color:'red',click_event:{action:'run_command',command:'/trigger ybih.trigger set 2'}}",
   BTN_SHOW_SKIP:
     "{text:'【投票跳过】',color:'gold',click_event:{action:'run_command',command:'/trigger ybih.trigger set 53'}}",
-  // 等待室的常驻入口：11 刷新名单 / 12 离座 / 13 重贴棋盘
-  BTN_TTT_REFRESH:
-    "{text:'【刷新名单】',color:'gold',click_event:{action:'run_command',command:'/trigger ybih.trigger set 11'}}",
-  BTN_TTT_LEAVE:
-    "{text:'【离座】',color:'dark_red',click_event:{action:'run_command',command:'/trigger ybih.trigger set 12'}}",
-  BTN_TTT_BOARD:
-    "{text:'【看棋盘】',color:'dark_purple',click_event:{action:'run_command',command:'/trigger ybih.trigger set 13'}}",
-  BTN_TTT_ACCEPT:
-    "{text:'【同意】',color:'green',click_event:{action:'run_command',command:'/trigger ybih.trigger set 29'}}",
-  BTN_TTT_DECLINE:
-    "{text:'【拒绝】',color:'red',click_event:{action:'run_command',command:'/trigger ybih.trigger set 30'}}",
-  BTN_TTT_CANCEL:
-    "{text:'【取消邀请】',color:'gray',click_event:{action:'run_command',command:'/trigger ybih.trigger set 31'}}",
-  BTN_TTT_AGAIN:
-    "{text:'【再来一局】',color:'green',click_event:{action:'run_command',command:'/trigger ybih.trigger set 32'}}",
   SCORE_MYRANK: "{score:{name:'#my_rank',objective:'ybih.config'}}",
   SCORE_BONUS_COUNT: "{score:{name:'#bonus_count',objective:'ybih.config'}}",
   SCORE_BONUS_TOTAL: "{score:{name:'#bonus_total',objective:'ybih.config'}}",
@@ -161,59 +121,16 @@ export const TEXT_SNBT = {
   SCORE_DYN: "{score:{name:'#dyn_remaining',objective:'ybih.config'}}",
   SCORE_HINTBAND: "{score:{name:'#hint_band',objective:'ybih.config'}}",
   SCORE_BTNREMAIN: "{score:{name:'#btn_remain',objective:'ybih.config'}}",
-  TTT_X: "{text:'【✕】',color:'red'}",
-  TTT_O: "{text:'【◯】',color:'aqua'}",
-  TTT_SP: "{text:'【　】'}",
 };
-
-// 九宫格的 9 个落子按钮，trigger 值 20..28 按格号排。
-// 按钮不带桌号：一个人同时只坐一桌，桌号由他自己身上的标记决定，9 个够四张桌共用。
-// 棋盘要在聊天栏逐帖重贴，而 tellraw 读不了记分板，所以「空格可点 / 落子不可点」
-// 只能由生成器按盘面展开；这里只提供「空格」这一种可点样式，两种文本方言各生成一套。
-//
-// 数字用**全角**：与 TTT_X / TTT_O / TTT_SP 一样占 27 像素，三种格子才能对齐成九宫格
-const FULLWIDTH_DIGITS = ['１', '２', '３', '４', '５', '６', '７', '８', '９'];
-function cellTokens(style) {
-  const out = {};
-  for (let n = 1; n <= 9; n += 1) {
-    const v = 19 + n;
-    const glyph = FULLWIDTH_DIGITS[n - 1];
-    out[`BTN_TTT_${n}`] =
-      style === 'json'
-        ? `{"text":"【${glyph}】","color":"gray","clickEvent":{"action":"run_command","value":"/trigger ybih.trigger set ${v}"}}`
-        : `{text:'【${glyph}】',color:'gray',click_event:{action:'run_command',command:'/trigger ybih.trigger set ${v}'}}`;
-  }
-  return out;
-}
-Object.assign(TEXT_JSON, cellTokens('json'));
-Object.assign(TEXT_SNBT, cellTokens('snbt'));
-
-// 名单里每个人后面那个【邀请】：名单位 i 对应 trigger 值 40+i，i 从 1 数到 12。
-// 名单位是常量，所以每位一个按钮、值也写死 —— 这也是「不用按编号找人就点得到他」的原因
-const ROSTER_SIZE = 12;
-function inviteTokens(style) {
-  const out = {};
-  for (let i = 1; i <= ROSTER_SIZE; i += 1) {
-    const v = 40 + i;
-    out[`BTN_TTT_INV_${i}`] =
-      style === 'json'
-        ? `{"text":"【邀请】","color":"dark_green","clickEvent":{"action":"run_command","value":"/trigger ybih.trigger set ${v}"}}`
-        : `{text:'【邀请】',color:'dark_green',click_event:{action:'run_command',command:'/trigger ybih.trigger set ${v}'}}`;
-  }
-  return out;
-}
-Object.assign(TEXT_JSON, inviteTokens('json'));
-Object.assign(TEXT_SNBT, inviteTokens('snbt'));
 
 // 物品语法：legacy=NBT，componentA=1.20.5 组件谓词数组，componentB=1.21.5 组件谓词单元素
 function giveLegacy(material) {
   return `minecraft:${material}_button{CanPlaceOn:["#ybih:placeable_surfaces"],HideFlags:16}`;
 }
 // 1.20.5–1.21.4：组件值收谓词数组。
-// 这段区间隐藏提示行用 hide_additional_tooltip 而非 HideFlags（后者在 1.20.5 被拆成组件）。
-// tooltip_display 要到 1.21.5 才加入，本包用不了
+// 「可放置在」由 can_place_on 自己的显示开关控制。
 function giveComponentA(material) {
-  return `minecraft:${material}_button[minecraft:can_place_on={predicates:[{blocks:"#ybih:placeable_surfaces"}]},minecraft:hide_additional_tooltip={}]`;
+  return `minecraft:${material}_button[minecraft:can_place_on={predicates:[{blocks:"#ybih:placeable_surfaces"}],show_in_tooltip:false}]`;
 }
 // 1.21.5 起 predicates 层被去掉，组件值直接收方块谓词本身。
 // 写成一层的 map，不写成列表：列表形式实测报 `Not a map`
@@ -293,49 +210,67 @@ export {
   pageContentRows,
   pageLines,
   textWidth,
-  TTT_BOOK_TITLE,
-  TTT_BOOK_AUTHOR,
-  TTT_BOOK_PAGES,
-  tttBookCommand,
 } from './book.mjs';
+
+const locationList = (block) => JSON.stringify([
+  { condition: 'minecraft:location_check', predicate: { block } },
+]);
+const buttonLocation = { type: 'minecraft:match_block', blocks: '#minecraft:buttons' };
+const placementConditions = (location) => `,"conditions":{"location":${location}}`;
+const modernMaterials = [...BASE_MATERIALS, ...V119_MATERIALS, ...V120_MATERIALS, ...V1214_MATERIALS];
+const skipLegacyUse = [
+  'data/ybih/advancement/button_used_legacy.json',
+  'data/ybih/function/button/on_use_legacy.mcfunction',
+];
+
+// 1.20.5 之前的共同目录及物品语法。1.19.4 是座位能力分界，不改变按钮材质数量。
+const legacyPack = {
+  tokens: {
+    ...TEXT_JSON,
+    USE_TRIGGER: 'item_used_on_block',
+    BUTTON_USE_LOCATION: locationList({ tag: 'minecraft:buttons' }),
+  },
+  materials: BASE_MATERIALS,
+  give: giveLegacy,
+  bookStyle: 'legacy',
+  pluralFunctions: true,
+  singularFunctions: false,
+  pluralTags: true,
+  singularTags: false,
+  pluralAdv: true,
+  singularAdv: false,
+};
 
 export const PACKS = [
   {
-    id: 'ybih-1.16.2-1.20.4',
-    label: '1.16.2 – 1.20.4',
-    versions: '1.16.2、1.16.3、1.16.4、1.16.5、1.17、1.18、1.19、1.20.1、1.20.2、1.20.3、1.20.4',
-    // 该包覆盖区间的下限。方块白名单按它过滤，只保留这个版本已存在的方块。
-    // 起点取 1.16.2：1.16 / 1.16.1 的格式号是 5，且不认标签里的 required 对象写法，
-    // 要覆盖它们得再拆一版标签，收益不抵复杂度
+    ...legacyPack,
+    id: 'ybih-1.16.2-1.19.3',
+    label: '1.16.2 – 1.19.3',
+    versions: '1.16.2 至 1.19.3',
     minVersion: '1.16.2',
-    maxVersion: '1.20.4',
+    maxVersion: '1.19.3',
     mcmeta: {
       pack_format: 6,
-      supported_formats: { min_inclusive: 6, max_inclusive: 26 },
+      supported_formats: { min_inclusive: 6, max_inclusive: 10 },
     },
-    // 按下判定的进度触发器：any_block_use 是 1.20.5 才加的，本包区间只能用 item_used_on_block
-    // 方块谓词在 1.20.5 才把 tag 换成 blocks（且 blocks 从那时起才收 #标签），本包只能写 tag
-    tokens: {
-      ...TEXT_JSON,
-      USE_TRIGGER: 'item_used_on_block',
-      BTN_BLOCK_PRED: '{ "tag": "minecraft:buttons" }',
+    skipFiles: ['data/ybih/advancement/button_used.json', 'data/ybih/function/button/on_use.mcfunction'],
+    // 1.16–1.17 的建筑上限为 255。
+    waitRoomY: 245,
+  },
+  {
+    ...legacyPack,
+    id: 'ybih-1.19.4-1.20.4',
+    label: '1.19.4 – 1.20.4',
+    versions: '1.19.4 至 1.20.4',
+    minVersion: SEATING_SINCE,
+    maxVersion: '1.20.4',
+    mcmeta: {
+      pack_format: 12,
+      supported_formats: { min_inclusive: 12, max_inclusive: 26 },
     },
-    // 本包横跨 1.20 那条分界线（location 从裸对象收成谓词数组），必须两份进度并存：
-    // 认得旧格式的版本加载 button_used_legacy、认得新格式的版本加载 button_used，
-    // 另一份会因结构不合法被跳过（只写日志）。另外两包的下限都在 1.20.5 之后，用不上旧格式
+    // 1.19.4 读旧位置谓词，1.20 起改为数组；两份回调不能互撤。
     skipFiles: [],
-    materials: [...BASE_MATERIALS],
-    give: giveLegacy,
-    bookStyle: 'legacy',
-    // 1.16–1.20.4 一律读复数目录。
-    pluralFunctions: true,
-    singularFunctions: false,
-    // 标签与进度目录在 1.21 才改名，本包区间内都是复数
-    pluralTags: true,
-    singularTags: false,
-    pluralAdv: true,
-    singularAdv: false,
-    // 高空等待室的基准高度。1.16–1.17 的建筑上限只到 255，所以这包不能超过它
+    // 保持旧包原有高度，便于升级时清除先前的等待室。
     waitRoomY: 245,
   },
   {
@@ -352,15 +287,13 @@ export const PACKS = [
     tokens: {
       ...TEXT_JSON,
       USE_TRIGGER: 'any_block_use',
-      BTN_BLOCK_PRED: '{ "blocks": "#minecraft:buttons" }',
+      BUTTON_USE_LOCATION: locationList({ blocks: '#minecraft:buttons' }),
+      BUTTON_PLACED_CONDITIONS: placementConditions(locationList({ blocks: '#minecraft:buttons' })),
     },
     // 下限已过 1.20.5，旧格式那份进度在本包全区间都加载不了，不发出去。
     // 配套的入口函数也得摘掉 —— 它最后一行撤的是那份不存在的进度，
     // 留着会在每次按下时刷一条命令失败
-    skipFiles: [
-      'data/ybih/advancement/button_used_legacy.json',
-      'data/ybih/function/button/on_use_legacy.mcfunction',
-    ],
+    skipFiles: skipLegacyUse,
     materials: [...BASE_MATERIALS, ...V119_MATERIALS, ...V120_MATERIALS],
     give: giveComponentA,
     bookStyle: 'component-json',
@@ -376,28 +309,26 @@ export const PACKS = [
     waitRoomY: 300,
   },
   {
-    id: 'ybih-1.21.5-26.2',
-    label: '1.21.5 – 26.2',
-    versions: '1.21.5 至 1.21.11、26.1、26.2',
+    id: 'ybih-1.21.5-26.3',
+    label: '1.21.5 – 26.3',
+    versions: '1.21.5 至 1.21.11、26.1 至 26.1.2、26.2、26.3',
     minVersion: '1.21.5',
-    maxVersion: '26.2',
+    maxVersion: '26.3',
     mcmeta: {
       pack_format: 71,
-      supported_formats: { min_inclusive: 71, max_inclusive: 107 },
+      supported_formats: { min_inclusive: 71, max_inclusive: 121 },
       min_format: [71, 0],
-      max_format: [107, 1],
+      max_format: [121, 0],
     },
     tokens: {
       ...TEXT_SNBT,
       USE_TRIGGER: 'any_block_use',
-      BTN_BLOCK_PRED: '{ "blocks": "#minecraft:buttons" }',
+      BUTTON_USE_LOCATION: locationList({ blocks: '#minecraft:buttons' }),
+      BUTTON_PLACED_CONDITIONS: placementConditions(locationList({ blocks: '#minecraft:buttons' })),
     },
     // 同上一包：旧格式的那份进度与它的入口函数在这里都用不上
-    skipFiles: [
-      'data/ybih/advancement/button_used_legacy.json',
-      'data/ybih/function/button/on_use_legacy.mcfunction',
-    ],
-    materials: [...BASE_MATERIALS, ...V119_MATERIALS, ...V120_MATERIALS, ...V1214_MATERIALS],
+    skipFiles: skipLegacyUse,
+    materials: modernMaterials,
     give: giveComponentB,
     bookStyle: 'component-snbt',
     pluralFunctions: false,
@@ -407,6 +338,26 @@ export const PACKS = [
     pluralAdv: false,
     singularAdv: true,
     waitRoomY: 300,
+    overlays: {
+      legacy: {
+        directory: 'format_71_81', formats: [71, 81], min_format: [71, 0], max_format: 81,
+      },
+      modern: {
+        directory: 'format_121', formats: 121, min_format: [121, 0], max_format: [121, 0],
+      },
+      modernBuild: {
+        minVersion: '26.3',
+        maxVersion: '26.3',
+        mcmeta: { min_format: [121, 0], max_format: [121, 0] },
+        tokens: {
+          ...TEXT_SNBT,
+          USE_TRIGGER: 'any_block_use',
+          BUTTON_USE_LOCATION: JSON.stringify(buttonLocation),
+          BUTTON_PLACED_CONDITIONS: placementConditions(JSON.stringify(buttonLocation)),
+        },
+        materials: [...modernMaterials, 'poplar'],
+      },
+    },
   },
 ];
 

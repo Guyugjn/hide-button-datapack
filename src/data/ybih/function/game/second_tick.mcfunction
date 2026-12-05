@@ -7,6 +7,10 @@ execute if score #state ybih.config matches 2 run scoreboard players remove #hid
 execute if score #state ybih.config matches 3 run scoreboard players remove #timer ybih.config 1
 execute if score #state ybih.config matches 3 run scoreboard players remove #hint_timer ybih.config 1
 
+# 只在刚递减到 3、2、1 秒时提示；放在阶段判定前，避免同一秒提醒新阶段。
+execute if score #state ybih.config matches 2 if score #hide_timer ybih.config matches 1..3 as @a[tag=ybih_current,tag=ybih_player] if score @s ybih.era = #era ybih.config at @s run playsound minecraft:block.note_block.hat player @s ~ ~ ~ 0.35 1.15
+execute if score #state ybih.config matches 3 if score #timer ybih.config matches 1..3 as @a[tag=ybih_player,gamemode=!spectator] if score @s ybih.era = #era ybih.config if score @s ybih.seek_round = #round ybih.config at @s run playsound minecraft:block.note_block.hat player @s ~ ~ ~ 0.35 1.35
+
 function ybih:game/action_hint
 
 # 局势统计要排在 bar_update 之前：Boss 栏的搜寻态标题里带着剩余总分

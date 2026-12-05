@@ -30,6 +30,7 @@ execute if score #state ybih.config matches 1..4 if score #bp_sum ybih.config ma
 execute if score #state ybih.config matches 1..4 if entity @s[tag=ybih_player] if score #mode ybih.config matches 1 unless score @s ybih.t_epoch = #round ybih.config run function ybih:player/turn_reconcile
 execute if score #state ybih.config matches 1..4 if entity @s[tag=ybih_player] if score #mode ybih.config matches 2 unless score @s ybih.t_epoch = #cycle ybih.config run function ybih:player/turn_reconcile
 
+execute if score #state ybih.config matches 3 if entity @s[tag=ybih_player] if score @s ybih.era = #era ybih.config unless score @s ybih.seek_round = #round ybih.config run function ybih:player/enter_search_role
 execute if score #state ybih.config matches 1..3 run function ybih:player/active_state
 execute if score #state ybih.config matches 4 if entity @s[tag=ybih_player] run function ybih:player/showcase_state
 execute if score #state ybih.config matches 4 if entity @s[tag=!ybih_player,gamemode=!spectator] run function ybih:player/showcase_state

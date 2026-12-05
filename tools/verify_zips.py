@@ -36,12 +36,12 @@ def artifact_specs():
         raise ValueError('构建清单没有声明任何产物')
     expected = {}
     for spec in specs:
-        name, dirs = spec['name'], spec['functionDirs']
+        name, dirs, seating = spec['name'], spec['functionDirs'], spec['seating']
         if (not isinstance(name, str) or Path(name).name != name or not name.endswith('.zip')
                 or name in expected or not isinstance(dirs, list) or not dirs
-                or not set(dirs) <= FUNCTION_DIRS):
+                or not set(dirs) <= FUNCTION_DIRS or not isinstance(seating, bool)):
             raise ValueError(f'构建清单包含无效条目：{spec}')
-        expected[name] = set(dirs)
+        expected[name] = (set(dirs), spec.get('overlays', []), seating)
     return expected
 
 
@@ -67,7 +67,7 @@ def newest_source():
     return newest
 
 
-def verify_zip(path, dirs, src_newest, errors):
+def verify_zip(path, dirs, overlays, seating, src_newest, errors):
     name = path.name
     if not path.is_file():
         errors.append(f'缺少产物：{name}')
@@ -104,7 +104,49 @@ def verify_zip(path, dirs, src_newest, errors):
                     errors.append(f'{name} 中 {entry} 的 {field} 内容不符合预期')
 
             required_json('pack.mcmeta', 'pack', lambda pack: isinstance(pack, dict) and bool(pack))
+            if overlays:
+                required_json(
+                    'pack.mcmeta', 'overlays', lambda value: value == {'entries': overlays},
+                )
+                required_json(
+                    'pack.mcmeta', 'pack',
+                    lambda pack: isinstance(pack, dict) and pack.get('min_format') == [71, 0]
+                    and pack.get('max_format') == [121, 0],
+                )
+                def button_location(filename, trigger, location):
+                    def matches(criteria):
+                        if not isinstance(criteria, dict):
+                            return False
+                        criterion = criteria.get('used' if trigger == 'any_block_use' else 'placed')
+                        if not isinstance(criterion, dict) or criterion.get('trigger') != f'minecraft:{trigger}':
+                            return False
+                        conditions = criterion.get('conditions')
+                        return isinstance(conditions, dict) and conditions.get('location') == location
+                    required_json(filename, 'criteria', matches)
+
+                root_adv = 'data/ybih/advancement/'
+                old = [{'condition': 'minecraft:location_check',
+                        'predicate': {'block': {'blocks': '#minecraft:buttons'}}}]
+                new = {'type': 'minecraft:match_block', 'blocks': '#minecraft:buttons'}
+                for prefix in ('', overlays[0]['directory'] + '/'):
+                    button_location(prefix + root_adv + 'button_used.json', 'any_block_use', old)
+                modern = overlays[1]['directory'] + '/'
+                button_location(modern + root_adv + 'button_used.json', 'any_block_use', new)
+                button_location(modern + root_adv + 'button_placed.json', 'placed_block', new)
+                give = required_file(modern + 'data/ybih/function/player/give_buttons.mcfunction')
+                if give is not None and 'give @s minecraft:poplar_button[' not in give:
+                    errors.append(f'{name} 的 26.3 覆盖层缺少杨木按钮发放命令')
             for folder in sorted(dirs):
+                room_prefix = f'data/ybih/{folder}/room/'
+                benches = required_file(room_prefix + 'benches.mcfunction')
+                if benches is not None and ('summon minecraft:interaction ' in benches) != seating:
+                    errors.append(f'{name} 中 {room_prefix}benches.mcfunction 的座位能力与版本不符')
+                for entry in ('seat_tick', 'seat_click', 'seat_clear', 'seat_sweep', 'seat_sweep_one'):
+                    filename = f'{room_prefix}{entry}.mcfunction'
+                    if seating:
+                        required_file(filename)
+                    elif filename in entries:
+                        errors.append(f'{name} 含不适用于旧版本的座位函数：{filename}')
                 for entry in ('load', 'tick'):
                     required_json(
                         f'data/minecraft/tags/{folder}/{entry}.json', 'values',
@@ -151,8 +193,8 @@ def main():
     except OSError as error:
         errors.append(f'读不到源文件，无法比较新鲜度：{error}')
 
-    for name, dirs in expected.items():
-        verify_zip(DIST / name, dirs, src_newest, errors)
+    for name, (dirs, overlays, seating) in expected.items():
+        verify_zip(DIST / name, dirs, overlays, seating, src_newest, errors)
 
     try:
         extra = sorted(path.name for path in DIST.iterdir() if path.name not in expected)

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// ybih 数据包构建脚本：从 src/ 单一源生成 dist/ 下 3 个分版本包，并做静态校验
+// ybih 数据包构建脚本：从 src/ 单一源生成 dist/ 下的分版本包，并做静态校验
 // 用法：node tools/build.mjs
 
 import {
@@ -22,25 +22,21 @@ import {
   MATERIAL_TO_BLOCK,
   MATERIAL_TO_TAG,
   bookCommand,
-  tttBookCommand,
-  TTT_BOOK_PAGES,
   SETTING_FUNCS,
   BUTTON_FACINGS,
   BOOK_PAGES,
   BOOK_LINES,
   BOOK_LINE_WIDTH,
-  TEXT_JSON,
-  TEXT_SNBT,
   HINT_RADII,
   BORDER_RADII,
   HINT_RANGE_DEFAULT,
+  SEATING_SINCE,
   WAIT_ROOM_CARPET,
   pageContentRows,
   pageLines,
   textWidth,
 } from '../src/manifest.mjs';
 import { BLOCK_SINCE, sinceOf, versionAtLeast } from '../src/block_versions.mjs';
-import { buildTttGenerated } from './ttt.mjs';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const SRC = join(ROOT, 'src');
@@ -587,12 +583,37 @@ function genFluidCheck(pack) {
   return lines.join('\n');
 }
 
-// 等待室九宫格棋的全部生成器都在 tools/ttt.mjs：棋盘跟着人走，
-// 所以同一份代码同时服务任意多局，不再有固定桌数
-const TTT_GENERATED = buildTttGenerated(tttBookCommand);
+const BENCHES = [
+  { face: 'north', x: [-4, -2], z: [-5, -5], front: [0, 0.25] },
+  { face: 'north', x: [2, 4], z: [-5, -5], front: [0, 0.25] },
+  { face: 'south', x: [-4, -2], z: [5, 5], front: [0, -0.25] },
+  { face: 'south', x: [2, 4], z: [5, 5], front: [0, -0.25] },
+  { face: 'west', x: [-5, -5], z: [-2, 2], front: [0.25, 0] },
+  { face: 'east', x: [5, 5], z: [-2, 2], front: [-0.25, 0] },
+];
+const SEAT_COUNT = BENCHES.reduce((total, { x, z }) => total + (x[1] - x[0] + 1) * (z[1] - z[0] + 1), 0);
+const hasSeating = (pack) => versionAtLeast(pack.minVersion, SEATING_SINCE);
+const relCoord = (n) => n === 0 ? '~' : `~${n}`;
+
+function genBenches(pack) {
+  const lines = ['# 原点是等待室基准格中心。楼梯、交互区和坐姿偏移共用同一排布。'];
+  for (const { face, x, z, front: [dx, dz] } of BENCHES) {
+    lines.push(`fill ${relCoord(x[0])} ~1 ${relCoord(z[0])} ${relCoord(x[1])} ~1 ${relCoord(z[1])} minecraft:spruce_stairs[facing=${face}]`);
+    if (!hasSeating(pack)) continue;
+    for (let bx = x[0]; bx <= x[1]; bx++) {
+      for (let bz = z[0]; bz <= z[1]; bz++) {
+        const pos = `${relCoord(bx + dx)} ~1.5 ${relCoord(bz + dz)}`;
+        lines.push(
+          `summon minecraft:armor_stand ${pos} {Tags:["ybih_seat_mount"],Marker:1b,Invisible:1b,NoGravity:1b,Invulnerable:1b}`,
+          `summon minecraft:interaction ${pos} {Tags:["ybih_seat_click"],width:0.48f,height:0.38f,response:0b}`,
+        );
+      }
+    }
+  }
+  return lines.join('\n') + '\n';
+}
 
 const GENERATED = {
-  ...TTT_GENERATED,
   'data/ybih/function/player/give_buttons.mcfunction': genGiveButtons,
   'data/ybih/function/button/tag_material.mcfunction': genTagMaterial,
   'data/ybih/function/button/tag_face.mcfunction': genTagFace,
@@ -617,6 +638,7 @@ const GENERATED = {
   'data/ybih/function/game/showcase_pin.mcfunction': genShowcasePin,
   'data/ybih/function/game/hint_scan.mcfunction': genHintScan,
   'data/ybih/function/button/fluid_check.mcfunction': genFluidCheck,
+  'data/ybih/function/room/benches.mcfunction': genBenches,
   'data/ybih/tags/block/placeable_surfaces.json': genPlaceableSurfaces,
 };
 
@@ -704,6 +726,11 @@ function buildPack(pack, workDir) {
     }
     emitted.delete(rel);
   }
+  if (!hasSeating(pack)) {
+    for (const rel of emitted.keys()) {
+      if (rel.startsWith('data/ybih/function/room/seat_')) emitted.delete(rel);
+    }
+  }
 
   // 每个可选数值一个函数：改完值统一走反馈函数，保证有点击音效与回执
   for (const setting of SETTING_FUNCS) {
@@ -718,10 +745,19 @@ function buildPack(pack, workDir) {
   }
 
   const tokens = {
+    BUTTON_PLACED_CONDITIONS: '',
     ...pack.tokens,
     WAIT_ROOM_Y: String(pack.waitRoomY),
     WAIT_ROOM_CARPET,
     HINT_RANGE_DEFAULT: String(HINT_RANGE_DEFAULT),
+    ROOM_SEAT_TICK: hasSeating(pack)
+      ? `execute at @e[type=minecraft:armor_stand,tag=ybih_room,tag=!ybih_room_retiring,limit=1] if entity @a[distance=..16] if block ~ ~1 ~ minecraft:${WAIT_ROOM_CARPET} run function ybih:room/seat_tick`
+      : '',
+    ROOM_SEAT_CLEAR: hasSeating(pack) ? 'function ybih:room/seat_clear' : '',
+    ROOM_SEAT_SWEEP: hasSeating(pack)
+      ? 'execute if score #buff_timer ybih.config matches ..0 run function ybih:room/seat_sweep' : '',
+    ROOM_SEAT_HELP: hasSeating(pack)
+      ? `tellraw @s ${pack.tokens.TXT_S}右键长椅的坐面坐下，按潜行键起身${pack.tokens.TXT_M}gray${pack.tokens.TXT_E}` : '',
   };
   for (const [rel, raw] of emitted) {
     const content = substitute(raw, tokens);
@@ -854,9 +890,6 @@ function commandArgs(code, cmd) {
 
 // tellraw 的组件列表里漏逗号（`[{...}{...}]`）是 SNBT/JSON 解析错误，
 // 后果与漏 execute 同级：**整个函数文件不加载**，只往日志留一行 Whilst parsing command。
-// 这个坑真的踩过 —— room/ttt_notice 末尾两条兜底语句漏了一个逗号，
-// 邀请提示整条哑掉，而紧随其后的 told 标记照常置位，于是提示再也不发，
-// 表现为「只有点刷新才看得到被邀请」。构建期拦下最省事。
 //
 // 判据只认 `}` 紧跟 `{`：两个对象之间漏逗号是这里唯一的真信号。
 // **不要顺手加 `]` 紧跟 `[`** —— `tellraw @a[选择器] [组件列表]` 天然就长这样，
@@ -882,12 +915,16 @@ function codeBraceDepth(code) {
 }
 
 // 音效 id 白名单。playsound 的音效是「直接引用」而不是注册表查询：
-// 写错一个字符既不报错也不影响函数加载，只是什么声音都不放 —— 全库 13 处
-// playsound 里有 1 处把 block.stone_button.click_on 写成了 click_on_block，
-// 静默无声就是这么来的。id 的 minecraft: 前缀可以省略，两边写法都合法
+// 写错既不会报错也不影响函数加载，只会静默。只登记最低支持版本存在的音效；
+// minecraft: 前缀可省略。
 const KNOWN_SOUND_IDS = new Set([
   'block.beacon.activate',
   'block.note_block.bass',
+  'block.note_block.bell',
+  'block.note_block.chime',
+  'block.note_block.hat',
+  'block.note_block.pling',
+  'block.note_block.xylophone',
   'block.stone_button.click_on',
   'entity.player.levelup',
   'ui.button.click',
@@ -918,12 +955,13 @@ function checkVanillaTags(rel, text, errors, isCommand, lineNo = 0, depth = null
 // 键是命令特征的匹配式，值是它开始存在的版本。
 //
 // 选择器参数（tag / scores / gamemode / limit / distance / sort）不在这里：
-// 它们全部是 1.13 就有的，而三个包的下限是 1.16.2 / 1.20.5 / 1.21.5，
+// 它们全部是 1.13 就有的，比本项目的版本下限更早，
 // 写进去也永远触发不了 —— 空转的 guard 只会让人误以为「这个参数受版本保护」。
 const VERSION_GATED = [
+  { re: /(?:^\s*|\brun\s+)ride\s|\bon (?:target|passengers|vehicle)\b|\bminecraft:interaction\b/, since: SEATING_SINCE, what: '座位交互与挂载' },
   { re: /\brun return\b|^\s*return\b/, since: '1.20.2', what: '/return' },
   { re: /\bexecute\s+if\s+items\b/, since: '1.20.5', what: 'execute if items' },
-  { re: /\bexecute\s+if\s+loaded\b/, since: '1.20.5', what: 'execute if loaded' },
+  { re: /\bexecute\s+if\s+loaded\b/, since: '1.19.4', what: 'execute if loaded' },
   { re: /\bexecute\s+if\s+stopwatch\b/, since: '1.21.5', what: 'execute if stopwatch' },
   { re: /\bexecute\s+if\s+biome\b/, since: '1.19.4', what: 'execute if biome' },
   { re: /\bexecute\s+if\s+dimension\b/, since: '1.19', what: 'execute if dimension' },
@@ -974,23 +1012,14 @@ function validate(packDir, pack, spec) {
       } catch (e) {
         errors.push(`JSON 非法 ${rel}：${e.message}`);
       }
-      // 进度的条件结构写错时 JSON 依然合法、加载也不报错，只是**永远不匹配** ——
-      // 表现成「按下去毫无反应」，比语法错误难查得多。
-      // 1.20 起 location 必须是谓词数组（每个元素带 condition），写成裸对象就是死条件；
-      // 但 1.16.2–1.19.4 那边 location 本来就是裸对象，所以下限早于 1.20 的包放行对象写法。
-      // 判定按「触发器与 location 形态的配对」走，而不是按包下限恒真：
-      //   · item_used_on_block 是 1.20.5 起被 any_block_use 取代的老触发器，
-      //     只允许落在最高支持版本早于 1.20.5 的包里（本仓库就是包 1，它一直到 1.20.4 都要认这份旧语法）；
-      //   · any_block_use 是 1.20.5 起才有的新触发器，只允许落在最低支持版本不早于 1.20.5 的包里。
-      // 裸对象形态的 location 只在 1.20（23w18a）之前合法 —— 那次改动把 placed_block /
-      // item_used_on_block / allay_drop_item_on_block 的 location 一并收成了谓词数组，
-      // 分界线是 1.20 而不是 1.20.5（1.20.5 换的只是触发器名字）。
-      // 包 1 横跨这条线：它在 1.16.2–1.19.4 要认裸对象、在 1.20–1.20.4 要认数组，
-      // 所以 button_used_legacy.json 在包 1 覆盖的 1.20+ 上必然解析失败（只写日志、
-      // 不影响另一份加载），这是为了让一份产物覆盖两端而付出的代价。
-      // 因此裸对象只准出现在 *_legacy.json 里，别处出现就是漏改的真缺陷；
-      // 而包 2/3 的下限在 1.20 之后，两份都该用数组。
+      // 按钮交互有三种位置谓词格式：旧对象、1.20–26.2 条件数组、26.3 单谓词。
+      // 1.20.5 起 item_used_on_block 仍存在，但不能替代 any_block_use 的空手交互语义。
       if (parsed && rel.includes('advancement')) {
+        const expectsBlockFilter = /(?:^|\/)button_used(?:_legacy)?\.json$/.test(rel) ||
+          (versionAtLeast(pack.minVersion, '26.3') && /(?:^|\/)button_placed\.json$/.test(rel));
+        if (expectsBlockFilter && parsed.criteria?.[/button_placed\.json$/.test(rel) ? 'placed' : 'used']?.conditions?.location === undefined) {
+          errors.push(`进度缺少按钮位置条件：${rel}`);
+        }
         for (const [name, crit] of Object.entries(parsed.criteria ?? {})) {
           const loc = crit?.conditions?.location;
           if (loc === undefined) continue;
@@ -1000,7 +1029,7 @@ function validate(packDir, pack, spec) {
               : null;
           if (trigger === 'item_used_on_block' && versionAtLeast(pack.maxVersion, '1.20.5')) {
             errors.push(
-              `进度触发器 item_used_on_block 是 1.20.5 前的老写法，本包最高支持版本 ${pack.maxVersion} 已不再接受它 于 ${rel} 的 ${name}`,
+              `进度触发器 item_used_on_block 自 1.20.5 起不能覆盖一般方块交互，于 ${rel} 的 ${name}`,
             );
           }
           if (trigger === 'any_block_use' && !versionAtLeast(pack.minVersion, '1.20.5')) {
@@ -1008,11 +1037,24 @@ function validate(packDir, pack, spec) {
               `进度触发器 any_block_use 是 1.20.5 起才有的，本包下限 ${pack.minVersion} 用不了 于 ${rel} 的 ${name}`,
             );
           }
+          if (versionAtLeast(pack.minVersion, '26.3')) {
+            if (expectsBlockFilter) {
+              const expectedTrigger = /button_placed\.json$/.test(rel) ? 'placed_block' : 'any_block_use';
+              if (trigger !== expectedTrigger || loc?.type !== 'minecraft:match_block' ||
+                  loc.blocks !== '#minecraft:buttons' || Object.hasOwn(loc, 'condition')) {
+                errors.push(`26.3 按钮进度须使用 ${expectedTrigger} 和单一 match_block 按钮谓词，于 ${rel} 的 ${name}`);
+              }
+            } else if (!(typeof loc === 'string' || (typeof loc === 'object' && loc !== null &&
+                !Array.isArray(loc) && typeof loc.type === 'string' && !Object.hasOwn(loc, 'condition')))) {
+              errors.push(`26.3 位置条件须为带 type 的单一谓词或谓词 ID，于 ${rel} 的 ${name}`);
+            }
+            continue;
+          }
           if (!Array.isArray(loc)) {
             // 裸对象的合法性只取决于「本包认不认 1.20 之前的写法」，与触发器无关。
             // 文件名以 _legacy 结尾的那份就是专门给 1.16.2–1.19.4 用的，
-            // 它在包 1 里是必需的（在 1.20+ 上解析失败属于既定代价，见上面的说明）；
-            // 包 2/3 的 skipFiles 已经把它摘掉，若还能走到这里说明 skipFiles 被人改坏了。
+            // 它在覆盖 1.19.4 及以前的包里是必需的（跨界包在 1.20+ 上会跳过旧进度）；
+            // 1.20.5 起的包应省略旧进度与回调。
             // 反过来，裸对象出现在非 _legacy 的进度里就是漏改 —— 那种进度在 1.20+ 上
             // 结构不合法、整份作废，表现成「按下去毫无反应」。
             const isLegacyFile = /_legacy\.json$/.test(rel);
@@ -1161,7 +1203,7 @@ function validate(packDir, pack, spec) {
         // 按版本才有的命令不能出现在低于其引入版本的包里。
         // 这一组留在原文上判定：它们的特征里带版本号 / 参数这类也是字符串形态的东西
         // （例如 limit 用的是记分板），剥掉字符串就会漏检，而句子里的散文命中时
-        // 恰好只在「上限早于门槛」的包里有后果 —— 1.16 那条门槛比三个包的下限都低，永远不触发
+        // 恰好只在低于版本门槛的包里有后果。
         for (const gate of VERSION_GATED) {
           if (gate.re.test(line) && !versionAtLeast(pack.minVersion, gate.since)) {
             errors.push(
@@ -1245,8 +1287,7 @@ function validate(packDir, pack, spec) {
 
   // 点击通道的值必须有分派。按钮发出 `trigger ybih.trigger set N`，由
   // button/trigger_run 按 N 分派到具体函数 —— 那边漏一条，这个按钮点了就**毫无反应**，
-  // 既不报错也不进日志，只能靠玩家发现「这个按钮没用」。真踩过：
-  // 【看我的棋盘】(13) 的分派被删掉后，书里和棋盘末尾那个按钮一起变成了死键。
+  // 既不报错也不进日志，只能靠玩家发现「这个按钮没用」。
   // 反过来，分派了却没人发的值不算错（可能留给将来的入口），所以只查单向
   {
     const dispatcher = files.find((f) => f.endsWith(`button${sep}trigger_run.mcfunction`));
@@ -1255,10 +1296,7 @@ function validate(packDir, pack, spec) {
     } else {
       const dispText = readFileSync(dispatcher, 'utf8');
       // 只收「真正调了函数」的那些分派行（`... run function ybih:...`）。
-      // 不能把文件里所有 `trigger matches` 都当分派 —— trigger_run 末尾还有一条
-      // 「matches 11..52」的**提示行**（人不在房里时说一句），它的区间会把 11..52
-      // 整个盖住，于是删掉其中任何一个真实分派都检测不出来。
-      // 这一版就踩过：13 的分派被删掉后校验依然通过，正是被那条提示行喂了假覆盖
+      // 单独的提示命令不算分派，避免宽区间掩盖缺失的处理命令。
       const ranges = [];
       for (const line of dispText.split(/\r?\n/)) {
         if (!/\brun\s+function\s+ybih:/.test(line)) continue;
@@ -1408,50 +1446,43 @@ function validate(packDir, pack, spec) {
     }
   }
 
-  // 「需要支撑」的方块不能往空气里铺：地毯、花草、铁轨这类方块下面没有实心方块时
-  // 会被瞬间崩掉，而 fill 依然报「成功」、函数也不报错，方块却一个不剩。
-  // 等待室是悬在天上的，一旦地板换成这类方块而忘了垫层，整间房就没地板，
-  // turn/gather 的守卫也永远过不去（等待者只留在集合点，且毫无提示）。
-  // 这条校验只覆盖等待室：它是本包里唯一一处「悬空铺装饰方块」的地方
-  const NEEDS_SUPPORT = /(?:carpet|_rail|_sapling|flower_pot|sunflower|dandelion|poppy|torch)$/;
-  const roomLines = readFunc('util/build_wait_room.mcfunction').split('\n');
-  // fill 的坐标形如 ~-6 ~-1 ~-6 ~6 ~-1 ~6：两端 y 都必须是 ~-1，才算是地板垫层
-  const isFoundationFill = (line) => {
-    if (!/\brun fill\b/.test(line)) return false;
-    const m = line.match(/\brun fill\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s/);
-    if (!m) return false;
-    return m[2] === '~-1' && m[5] === '~-1';
-  };
-  const firstDecor = roomLines.findIndex((l) => /\brun fill\b/.test(l) && NEEDS_SUPPORT.test(l.trim()));
-  if (firstDecor !== -1) {
-    const foundation = roomLines.findIndex((l, i) => i < firstDecor && isFoundationFill(l));
-    if (foundation === -1) {
-      errors.push(
-        '等待室地板用了「需要支撑」的方块（如地毯），但基准层下面没有垫层：' +
-          '悬空铺地毯会被瞬间崩掉，fill 仍报成功，整间房会没有地板。' +
-          '请在铺地毯之前先 fill 一层 y=~-1 的实心方块（见 util/build_wait_room）',
-      );
-    }
+  // 地毯会在支撑缺失时立即掉落，而 fill 不会报错。核对大厅的基准层、铺设顺序和准入契约。
+  const roomLines = readFunc('room/build.mcfunction').split('\n');
+  const foundation = roomLines.findIndex((line) => /^fill ~-6 ~ ~-6 ~6 ~5 ~6 (?:minecraft:)?spruce_planks$/.test(line));
+  const carpet = roomLines.findIndex((line) => /_carpet$/.test(line));
+  if (foundation < 0 || carpet < 0 || foundation >= carpet) {
+    errors.push('暖木休息站必须先铺基准层的实心地板，再在上一格铺地毯');
+  }
+  const lobbyGuard = `if block ~ ~1 ~ minecraft:${WAIT_ROOM_CARPET}`;
+  if (!roomLines.includes(`fill ~-2 ~1 ~-1 ~2 ~1 ~1 minecraft:${WAIT_ROOM_CARPET}`) ||
+      !readFunc('turn/gather.mcfunction').includes(lobbyGuard) ||
+      !readFunc('room/reconcile_here.mcfunction').includes(lobbyGuard) ||
+      !readFunc('room/enter.mcfunction').includes('run tp @s ~ ~1.0625 ~')) {
+    errors.push('等待大厅的地毯、准入校验、重连校验与传送落点不一致');
   }
 
-  // 拆等待室要分两条、且地基那条在最后：fill 内部自下而上执行，一条 ~-1..~8 会先抽掉
-  // 地毯的地基，地毯随之崩成掉落物（实测 69 个）从 245 的高空摔到地面。
-  // 这条守卫盯的是「同一条 fill 同时覆盖 ~-1 与基准层及以上」
-  const rmLines = readFunc('util/remove_wait_room.mcfunction').split('\n');
-  const yRange = (line) => {
-    const m = line.match(/\brun fill\s+\S+\s+(\S+)\s+\S+\s+\S+\s+(\S+)\s+\S+\s/);
-    return m ? [m[1], m[2]] : null;
-  };
-  for (const line of rmLines) {
-    const r = yRange(line);
-    if (!r) continue;
-    if (r[0] === '~-1' && /^~\d/.test(r[1])) {
-      errors.push(
-        'util/remove_wait_room 用一条 fill 同时拆了地毯地基（~-1）与基准层及以上：' +
-          'fill 内部自下而上，会先抽掉地基，地毯当场崩成掉落物掉一地。' +
-          '请拆成两条，先 fill ~..~8 收地毯与房子，最后再单独收 ~-1 的地基',
-      );
-    }
+  // 分层清掉需要支撑的装饰，再拆支撑层；末层兼顾旧大厅的地基。
+  const rmFills = readFunc('room/clear_blocks.mcfunction').split('\n')
+    .filter((line) => /^fill /.test(line));
+  const roomEnvelope = [
+    'fill ~-7 ~2 ~-7 ~7 ~8 ~7 air',
+    'fill ~-7 ~1 ~-7 ~7 ~1 ~7 air',
+    'fill ~-7 ~ ~-7 ~7 ~ ~7 air',
+    'fill ~-7 ~-1 ~-7 ~7 ~-1 ~7 air',
+  ];
+  if (rmFills.length !== roomEnvelope.length || rmFills.some((line, i) => line !== roomEnvelope[i])) {
+    errors.push('等待大厅拆除范围或顺序异常：依次清上部、装饰层、基准层、旧地基');
+  }
+  const benches = readFunc('room/benches.mcfunction');
+  const wantSeats = hasSeating(pack) ? SEAT_COUNT : 0;
+  if (!readFunc('room/build.mcfunction').includes('align xyz positioned ~0.5 ~ ~0.5 run function ybih:room/benches') ||
+      (benches.match(/^fill .* minecraft:spruce_stairs\[/gm) ?? []).length !== BENCHES.length ||
+      (benches.match(/^summon minecraft:interaction\b/gm) ?? []).length !== wantSeats ||
+      (benches.match(/^summon minecraft:armor_stand\b/gm) ?? []).length !== wantSeats ||
+      (readFunc('tick.mcfunction').includes('run function ybih:room/seat_tick') !== hasSeating(pack)) ||
+      (readFunc('tick.mcfunction').includes('run function ybih:room/seat_sweep') !== hasSeating(pack)) ||
+      (readFunc('room/clear_blocks.mcfunction').includes('\nfunction ybih:room/seat_clear\n') !== hasSeating(pack))) {
+    errors.push('等待大厅的楼梯排布、座位实体或版本分派不一致');
   }
 
   // Boss 栏进度条要覆盖 0–100 每一个整数档，缺档会让进度条卡住不动
@@ -1505,37 +1536,33 @@ function validateBook() {
   if (!HINT_RADII.includes(HINT_RANGE_DEFAULT)) {
     errors.push(`提示半径的默认档 ${HINT_RANGE_DEFAULT} 不在 HINT_RADII 档位表里`);
   }
-  // 目录页固定在第 1 页（footerRow 也按 index === 0 认它）。它必须把第 2 页起的每一页
-  // 都列到，不重不漏，而且前面的「N页」与实际指向一致 —— 页码是手写的，
-  // 只查越界查不出「指到了隔壁那一页」这种错
+  // 每条目录必须独占一行，页码、间距和标题共享同一跳页动作。
   const toc = BOOK_PAGES[0];
-  const listed = toc.items.filter((it) => it.page !== undefined).map((it) => it.page);
-  const want = Array.from({ length: total - 1 }, (_, i) => i + 2);
-  const missing = want.filter((p) => !listed.includes(p));
-  const dup = [...new Set(listed.filter((p, i) => listed.indexOf(p) !== i))];
-  if (missing.length > 0) errors.push(`目录页漏了第 ${missing.join('、')} 页的入口`);
-  if (dup.length > 0) errors.push(`目录页把第 ${dup.join('、')} 页列了不止一次`);
-  for (const item of toc.items) {
-    if (item.page === undefined) continue;
-    if (item.prefix !== `${item.page}页　`) {
-      errors.push(`目录页「${item.label}」前面写的是「${String(item.prefix).trim()}」，可它指向第 ${item.page} 页`);
+  const rows = pageContentRows(toc).slice(1);
+  if (rows.length !== total - 1) errors.push('目录行数必须与第 2 页起的页面数一致');
+  for (let p = 2; p <= total; p++) {
+    const row = rows[p - 2];
+    const expected = `${String(p).padStart(2, '0')}  ${BOOK_PAGES[p - 1].title}`;
+    if (row?.length !== 1 || row[0].page !== p || row[0].text !== expected || !row[0].underlined) {
+      errors.push(`目录缺少第 ${p} 页的完整跳转行「${expected}」`);
     }
   }
-  // 两本书共用同一套版式尺子：设置书与等待室那本《九宫格棋》
   errors.push(...validatePages(BOOK_PAGES, '设置书'));
-  errors.push(...validatePages(TTT_BOOK_PAGES, '九宫格棋书'));
   return errors;
 }
 
-// 逐页体检：行数、折行宽度、字符量、排出来的总行数。两本书共用同一把尺子
+// 逐页校验：行数、折行宽度、字符量和排版后的总行数。
 function validatePages(pages, bookName) {
   const errors = [];
   const total = pages.length;
   pages.forEach((page, index) => {
     const where = `${bookName}第 ${index + 1} 页「${page.title}」`;
-    for (const item of page.items) {
+    for (const [i, item] of page.items.entries()) {
       if (item.page !== undefined && (item.page < 1 || item.page > total)) {
         errors.push(`${where}的「${item.label}」跳到不存在的第 ${item.page} 页`);
+      }
+      if (item.heading && i > 0 && page.items[i - 1].sameRow) {
+        errors.push(`${where}的分组标题「${item.heading}」不能插入同行选项中`);
       }
     }
     const rows = pageContentRows(page);
@@ -1543,20 +1570,22 @@ function validatePages(pages, bookName) {
     if (rows.length > limit) {
       errors.push(`${where}内容 ${rows.length} 行，最多只能放 ${limit} 行，页脚会被顶出页面`);
     }
-    rows.forEach((row, i) => {
-      const text = row.map((part) => part.text).join('');
-      const width = textWidth(text);
+    const lines = pageLines(page, index);
+    lines.forEach((row, i) => {
+      const width = row.reduce((sum, part) => sum + textWidth(part.text, part.bold), 0);
       if (width > BOOK_LINE_WIDTH) {
-        errors.push(`${where}第 ${i + 1} 行宽约 ${width} 像素（上限 ${BOOK_LINE_WIDTH}）会折行：${text}`);
+        errors.push(`${where}第 ${i + 1} 行宽约 ${width} 像素（上限 ${BOOK_LINE_WIDTH}）会折行：${row.map((part) => part.text).join('')}`);
       }
     });
     const chars = rows.reduce((sum, row) => sum + row.reduce((n, part) => n + part.text.length, 0) + 1, 0);
     if (chars > 250) {
       errors.push(`${where}共 ${chars} 个字符，接近单页字符上限，建议拆成两页`);
     }
-    const lines = pageLines(page, index, total);
-    if (lines.length > BOOK_LINES) {
-      errors.push(`${where}排出来 ${lines.length} 行，超出一页 ${BOOK_LINES} 行的容量`);
+    if (lines.length !== BOOK_LINES) {
+      errors.push(`${where}排出来 ${lines.length} 行，页脚应在第 ${BOOK_LINES} 行`);
+    }
+    if (lines.some((row) => row.some(({ text, tip }) => /[\u3000\uFFFD]/u.test(text + (tip ?? ''))))) {
+      errors.push(`${where}含全角空格或替代字符，原版字体可能显示异常`);
     }
   });
   return errors;
@@ -1657,56 +1686,6 @@ function zipDir(dir, zipPath) {
   return entries.length;
 }
 
-// 棋盘三格必须等宽：聊天栏没有制表位，每行靠「三种格子占一样宽」才能对齐成九宫格。
-// 曾经把落子画成单个 ✕（9 像素）而空格画成【1】（24 像素），同一行里宽度不等，
-// 一落子整行就跟着缩，列全歪 —— 实测错位就是这么来的。
-// 这条校验直接把「等宽」钉成硬约束：以后谁改了 TTT_X / TTT_O / TTT_SP / BTN_TTT_*，
-// 只要三者宽度不再一致，构建当场失败
-function validateBoardCells() {
-  const errors = [];
-  const extract = (raw) => {
-    const m = raw.match(/(?:"text"|text)\s*:\s*(?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)')/);
-    return m ? (m[1] ?? m[2] ?? '') : null;
-  };
-  const cells = [
-    ['空格（可点）', TEXT_JSON.BTN_TTT_1],
-    ['叉', TEXT_JSON.TTT_X],
-    ['圈', TEXT_JSON.TTT_O],
-  ];
-  const widths = [];
-  for (const [name, raw] of cells) {
-    const text = extract(raw ?? '');
-    if (text === null) {
-      errors.push(`棋盘记号「${name}」里找不到 text 字段，无法核对宽度`);
-      continue;
-    }
-    widths.push([name, text, textWidth(text)]);
-  }
-  if (widths.length === 3) {
-    const base = widths[0][2];
-    for (const [name, text, w] of widths) {
-      if (w !== base) {
-        errors.push(
-          `棋盘三格不等宽：${widths[0][0]}「${widths[0][1]}」${base} 像素，` +
-            `但${name}「${text}」${w} 像素 —— 聊天栏没有制表位，宽度不等会让棋盘错位`,
-        );
-      }
-    }
-    // 九个落子按钮彼此也要一样宽（都是「【全角数字】」）
-    for (let n = 1; n <= 9; n += 1) {
-      const text = extract(TEXT_JSON[`BTN_TTT_${n}`] ?? '');
-      if (text === null) {
-        errors.push(`棋盘第 ${n} 格的可点按钮里找不到 text 字段`);
-      } else if (textWidth(text) !== base) {
-        errors.push(
-          `棋盘第 ${n} 格「${text}」宽 ${textWidth(text)} 像素，与其余格子（${base} 像素）不一致`,
-        );
-      }
-    }
-  }
-  return errors;
-}
-
 function artifactSpecs() {
   const seen = new Set();
   const version = /^\d+(?:\.\d+){1,2}$/;
@@ -1724,8 +1703,40 @@ function artifactSpecs() {
       ...(pack.singularFunctions ? ['function'] : []),
     ];
     if (functionDirs.length === 0) throw new Error(`包 ${pack.id} 没有配置函数目录`);
-    return { name: `${pack.id}.zip`, functionDirs };
+    return {
+      name: `${pack.id}.zip`, functionDirs, seating: hasSeating(pack),
+      ...(pack.overlays ? { overlays: [pack.overlays.legacy, pack.overlays.modern] } : {}),
+    };
   });
+}
+
+function addVersionOverlays(dir, modernDir, pack) {
+  const { legacy, modern } = pack.overlays;
+  const metadataPath = join(dir, 'pack.mcmeta');
+  const metadata = JSON.parse(readFileSync(metadataPath, 'utf8'));
+  metadata.overlays = { entries: [legacy, modern] };
+  writeFileDeep(metadataPath, JSON.stringify(metadata, null, 2) + '\n');
+
+  // 旧版读取 formats 即可；新版由 min_format/max_format 精确匹配。
+  // 所有覆盖层都携带 formats，因为其中一个覆盖层面向旧格式（81 及以下）。
+  const useAdv = 'data/ybih/advancement/button_used.json';
+  writeFileDeep(join(dir, legacy.directory, useAdv), readFileSync(join(dir, useAdv), 'utf8'));
+  const baseFiles = new Set(walk(join(dir, 'data')).map((file) => relative(dir, file).split(sep).join('/')));
+  let changed = 0;
+  for (const file of walk(join(modernDir, 'data'))) {
+    const rel = relative(modernDir, file).split(sep).join('/');
+    baseFiles.delete(rel);
+    const content = readFileSync(file, 'utf8');
+    const base = join(dir, rel);
+    if (!existsSync(base) || content !== readFileSync(base, 'utf8')) {
+      writeFileDeep(join(dir, modern.directory, rel), content);
+      changed++;
+    }
+  }
+  if (baseFiles.size) throw new Error(`版本覆盖层不能移除基础资源：${[...baseFiles].join('、')}`);
+  if (!changed || !existsSync(join(dir, modern.directory, useAdv))) {
+    throw new Error('26.3 覆盖层没有替换按压进度');
+  }
 }
 
 function publishBatch(next, previous) {
@@ -1748,7 +1759,7 @@ function publishBatch(next, previous) {
 
 function buildAll(specs) {
   console.log('构建 ybih 数据包\n');
-  const globalErrors = [...validateBook(), ...validateBoardCells()];
+  const globalErrors = validateBook();
   if (globalErrors.length) throw new Error(`全局校验失败：\n${globalErrors.map((e) => `  - ${e}`).join('\n')}`);
 
   const lock = join(ROOT, '.ybih-build-lock');
@@ -1769,8 +1780,15 @@ function buildAll(specs) {
     const allErrors = [];
     for (const [index, pack] of PACKS.entries()) {
       try {
-        const dir = buildPack(pack, work);
-        const errors = validate(dir, pack, specs[index]);
+        const basePack = pack.overlays ? { ...pack, id: `${pack.id}-base`, maxVersion: '26.2' } : pack;
+        const dir = buildPack(basePack, work);
+        const errors = validate(dir, basePack, specs[index]);
+        if (pack.overlays) {
+          const modernPack = { ...pack, ...pack.overlays.modernBuild, id: `${pack.id}-modern` };
+          const modernDir = buildPack(modernPack, work);
+          errors.push(...validate(modernDir, modernPack, specs[index]));
+          if (errors.length === 0) addVersionOverlays(dir, modernDir, pack);
+        }
         if (errors.length) {
           allErrors.push(...errors.map((e) => `${pack.id}：${e}`));
           continue;

@@ -1,3 +1,5 @@
+# 旧集合点交出强加载票之前，为可见的旧大厅补登记引用。
+execute as @e[type=armor_stand,tag=ybih_room,tag=!ybih_chunk_ref] at @s run function ybih:util/chunk_acquire
 execute as @e[type=armor_stand,tag=ybih_center,tag=ybih_chunk_ref] at @s run function ybih:util/chunk_release
 kill @e[type=armor_stand,tag=ybih_center]
 tag @e[type=armor_stand,tag=ybih_center_candidate,distance=..0.1,limit=1] add ybih_center

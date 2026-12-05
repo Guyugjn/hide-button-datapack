@@ -1,7 +1,7 @@
 {
   "criteria": {
     "placed": {
-      "trigger": "minecraft:placed_block"
+      "trigger": "minecraft:placed_block"{{BUTTON_PLACED_CONDITIONS}}
     }
   },
   "rewards": {

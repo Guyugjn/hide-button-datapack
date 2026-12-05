@@ -5,4 +5,5 @@
 
 function ybih:game/bonus_settle
 function ybih:game/ranking
+execute as @a[tag=ybih_player] if score @s ybih.era = #era ybih.config at @s run playsound minecraft:block.note_block.chime player @s ~ ~ ~ 0.5 0.85
 function ybih:game/showcase_begin

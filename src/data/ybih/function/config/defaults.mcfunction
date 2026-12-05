@@ -224,24 +224,6 @@ scoreboard players set #c3 ybih.config 3
 scoreboard players set #c_max ybih.config 2147483647
 # 等待室：粒子节拍（2 秒一次）
 scoreboard players set #room_timer ybih.config 0
-# 九宫格棋的暂存只在一次操作内用，每次都由 room/ttt_reset 或各函数开头归零。
-# 这里只放一个「人是否在房里」——button/trigger_run 每次都要读它
-scoreboard players set #t_in ybih.ttt 0
-# 名单位占用表：1 = 这个号有人坐了。由 room/ttt_seat 补记、room/ttt_release 放掉、
-# room/ttt_reset 整体清空。这里给初值，免得首次加载时这些条目还不存在
-# （判空位用的是 unless ... matches 1..，条目缺失与「0」等价，但初值写明白更好读）
-scoreboard players set #rs1 ybih.ttt 0
-scoreboard players set #rs2 ybih.ttt 0
-scoreboard players set #rs3 ybih.ttt 0
-scoreboard players set #rs4 ybih.ttt 0
-scoreboard players set #rs5 ybih.ttt 0
-scoreboard players set #rs6 ybih.ttt 0
-scoreboard players set #rs7 ybih.ttt 0
-scoreboard players set #rs8 ybih.ttt 0
-scoreboard players set #rs9 ybih.ttt 0
-scoreboard players set #rs10 ybih.ttt 0
-scoreboard players set #rs11 ybih.ttt 0
-scoreboard players set #rs12 ybih.ttt 0
 # 等待信息栏的暂存：自己的编号，以及数出来的队列位次
 scoreboard players set #my_id ybih.config 0
 scoreboard players set #my_rank ybih.config 1

@@ -1,4 +1,4 @@
-# ybih:game/enter_searching_classic —— 经典模式：全员回集合点开始搜寻
+# ybih:game/enter_searching_classic —— 经典模式：提示搜寻或直接结算
 #
 # 只有一个人时场上没有「别人的按钮」可按：按钮的分只发给别人，
 # 自己的按钮按了不给分，搜寻阶段没有事可做，直接跳过进入结算。
@@ -9,7 +9,6 @@
 # 按钮数才真正对应「搜寻阶段有没有事可做」
 
 tag @a remove ybih_current
-execute if entity @e[tag=ybih_center] as @a[tag=ybih_player] run tp @s @e[tag=ybih_center,limit=1]
 
 # 场上一个按钮都没有 → 没有「别人的按钮」可找，跳过搜寻
 # 判据是 `..0` 而不是 `..1`：2 人开局时，藏匿者自己那颗按钮就已经把 #button_count

@@ -6,7 +6,7 @@ execute as @e[type=armor_stand,tag=ybih_center,tag=!ybih_chunk_ref] at @s run fu
 execute as @e[type=armor_stand,tag=ybih_pending] run function ybih:button/retract_pending
 execute as @e[tag=ybih_showcase] at @s if block ~ ~ ~ #minecraft:buttons run setblock ~ ~ ~ air
 function ybih:util/clear_placed_blocks
-execute as @e[type=armor_stand,tag=ybih_chunk_ref,tag=!ybih_center,tag=!ybih_pending] at @s run function ybih:util/chunk_release
+execute as @e[type=armor_stand,tag=ybih_chunk_ref,tag=!ybih_center,tag=!ybih_pending,tag=!ybih_room] at @s run function ybih:util/chunk_release
 kill @e[tag=ybih_showcase]
 kill @e[tag=ybih_button]
 # 被按掉的按钮只剩一条记录，方块早就没了。换局、重置、重载都要连它一起收，

@@ -18,6 +18,7 @@ execute if score #state ybih.config matches 1 run function ybih:game/prep_tick
 execute if score #state ybih.config matches 2 run function ybih:game/turn_tick
 execute if score #state ybih.config matches 3 run function ybih:game/searching_tick
 execute if score #state ybih.config matches 4 run function ybih:game/showcase_tick
+{{ROOM_SEAT_TICK}}
 
 execute as @a[scores={ybih.death=1..}] run function ybih:player/on_death
 
@@ -35,4 +36,8 @@ execute if score #protect_timer ybih.config matches ..0 if score #state ybih.con
 # 对局保险：死亡、牛奶或外部 /effect clear 都会把效果抹掉，而标记还在，每秒顶回去一次。
 # 不受 #state 限制 —— 效果要挂到下一次 /reload 为止，对局结束后照样保持
 scoreboard players remove #buff_timer ybih.config 1
+# 同一秒节拍重试退役大厅；空闲时也收回之后才加载的旧大厅。
+execute if score #buff_timer ybih.config matches ..0 if score #state ybih.config matches 0 if entity @e[type=armor_stand,tag=ybih_room,limit=1] run function ybih:util/remove_wait_room
+execute if score #buff_timer ybih.config matches ..0 if score #state ybih.config matches 1..4 as @e[type=armor_stand,tag=ybih_room,tag=ybih_room_retiring] at @s run function ybih:room/remove
+{{ROOM_SEAT_SWEEP}}
 execute if score #buff_timer ybih.config matches ..0 run function ybih:player/buff_guard
