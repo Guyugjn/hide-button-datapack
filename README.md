@@ -34,21 +34,20 @@ Minecraft Java 版数据包 · 命名空间 `ybih` · 按 1.16.2 – 26.3 分包
 
 数据包按 Minecraft Java 版分包，**按服务端版本只选一个**：
 
-| 你的游戏版本 | 下载 | 按钮种类 | 等待室长椅 |
-|---|---|---|---|
-| 1.16.2 – 1.19.3 | `ybih-1.16.2-1.19.3.zip` | 10 | 装饰 |
-| 1.19.4 | `ybih-1.19.4.zip` | 10 | 可坐 |
-| 1.20 – 1.20.4 | `ybih-1.20-1.20.4.zip` | 10 | 可坐 |
-| 1.20.5 – 1.21.4 | `ybih-1.20.5-1.21.4.zip` | 13 | 可坐 |
-| 1.21.5 – 26.3 | `ybih-1.21.5-26.3.zip` | 14；26.3 为 15 | 可坐 |
+| 你的游戏版本 | 下载 | 按钮种类 |
+|---|---|---|
+| 1.16.2 – 1.19.3 | `ybih-1.16.2-1.19.3.zip` | 10 |
+| 1.19.4 | `ybih-1.19.4.zip` | 10 |
+| 1.20 – 1.20.4 | `ybih-1.20-1.20.4.zip` | 10 |
+| 1.20.5 – 1.21.4 | `ybih-1.20.5-1.21.4.zip` | 13 |
+| 1.21.5 – 26.3 | `ybih-1.21.5-26.3.zip` | 14；26.3 为 15 |
 
 正式发布的文件见 [Releases](../../releases/latest)。本地构建的文件在 `dist/` 下。
 
 安装：把对应 zip **原样**复制到存档的 `saves/<世界名>/datapacks/` 下，进游戏执行 `/reload`。
 看到聊天栏出现「数据包已加载」就是成功了。
-如果存档里装过合并的 1.19.4–1.20.4 包，请先移除旧包，再按上表换成对应的新包。
 
-> **不要解压。** 游戏能直接读 zip，解压反而会把 `pack.mcmeta` 多套进一层目录里，导致读不到。
+> **不要解压。** 游戏能直接读 zip，解压反而会导致读不到。
 
 ### 谁需要装
 
@@ -200,7 +199,7 @@ Minecraft Java 版数据包 · 命名空间 `ybih` · 按 1.16.2 – 26.3 分包
 | 6 | 开局准备倒计时 | 10 秒 | 5 / 10 / 20 / 30 秒 |
 | 7 | 单人藏匿时限 | 60 秒 | 20 / 30 / 45 / 60 / 90 / 120 秒 |
 | 8 | 搜寻阶段时长上限 | 600 秒 | 180 / 300 / 450 / 600 / 900 秒 |
-| 9 | 冷热提示的间隔与半径 | 间隔 60 秒、半径 10 格 | 间隔 15 / 30 / 60 / 120 秒，也可关闭 |
+| 9 | 冷热提示的间隔与半径 | 间隔 60 秒、半径 10 格 | 间隔 15 / 30 / 60 / 120 秒（可关闭）；半径 5 / 10 / 15 / 20 / 30 / 50 格 |
 | 10 | 轮末围观开 / 关与每个按钮的展示时长 | 开、10 秒 | 开 / 关；5 / 10 / 15 / 20 秒 |
 | 11 | 总轮数（轮流模式下是周期数） | 1 轮 | 1 / 2 / 3 / 5 / 8 轮 |
 | 12 | 规则与计分说明 | — | 只有文字，不可点 |
@@ -241,44 +240,6 @@ Minecraft Java 版数据包 · 命名空间 `ybih` · 按 1.16.2 – 26.3 分包
 **围观播到一半时 `/reload` 也能清干净**：围观期间按钮方块是被放回世界里摆着看的，
 `/reload` 会连这些一起收掉，不会留下没人管的按钮方块。
 展示中途 `/function ybih:reset` 与 `/function ybih:stop` 同理。
-
-### 玩家游戏模式（冒险 / 生存 / 创造 / 旁观）：节点强制，其余自由
-
-> 注意与第 3 页的「游戏模式：经典 / 轮流」区分 —— 那是**玩法**，这里说的是**玩家自身的
-> 冒险 / 生存 / 创造 / 旁观**。
-
-**参与者在对局中可以自己换游戏模式**（用 `/gamemode`），数据包不回收也不纠正。
-只有这六个关键节点会强制切一次：
-
-| 节点 | 切成 |
-|---|---|
-| 开局入队 | 冒险 |
-| 轮到你藏 | 冒险 |
-| 进入搜寻 | 参与者一律冒险（轮流模式的藏匿者随后转旁观观战） |
-| 轮末围观 | 全员旁观 |
-| 死亡重生 | 冒险 |
-| 轮末 | 按入队时记下的原模式还原 |
-
-- **为什么「轮到你藏」和「进入搜寻」也要按回冒险**：旁观模式放不下按钮、也按不了按钮。
-  这两处若不按回来，当事人会什么都做不了，然后被超时判定白扣一分而看不出原因。
-  这两处切换会给他一句说明。
-- **代价请知悉**：节点之间切到**旁观**能穿墙、切到**创造**能飞，而等待室是靠四面密闭
-  来防偷看的、搜寻阶段是靠按钮藏得好不好来分胜负的。所以在等待室里切旁观可以飞出去
-  看别人藏在哪，在搜寻阶段切旁观可以直接穿墙找到所有按钮。
-  **这一版有意把这个自由交给玩家**，请按自己的联机环境决定要不要这样玩；
-  若要收紧，改 `player/active_state` 把模式强推加回去即可。
-
-### 掉线与中途加入
-
-中途进服的玩家在对局中**自动转为旁观一次**、传送到集合点并带夜视；
-他此后自己切回生存模式就不再干预（凭据 `ybih_spec_once` 记着「已接管过」）。
-收尾时按入队前记下的原游戏模式还原；还原后若他仍未切回旁观，下一轮开始时会照常被并入对局。
-
-夜视给的是有限时长、每秒顶上，凭据一旦回收、或他不再是旁观，一秒内连效果一起收掉 ——
-不会在存档里留下跨局、跨 `/reload`、跨重连一直挂着的效果。
-轮流模式下藏匿者在搜寻阶段的那份观战夜视同理；整局结束时掉线的人也不会被落下。
-
----
 
 ## 六、常见问题
 
@@ -344,7 +305,7 @@ Minecraft Java 版数据包 · 命名空间 `ybih` · 按 1.16.2 – 26.3 分包
 
 ## 七、已知限制
 
-- **1.19/1.20 及 1.21.4 的部分新按钮不会发放**（按钮种类按安装包的兼容范围选择）。
+- **较新的按钮只在能覆盖它的包里发放**（1.19.4 与 1.20–1.20.4 为 10 种，1.20.5–1.21.4 为 13 种，见第一节）。
 - **不要用 `/kill @e[type=armor_stand]` 这类命令清场**：按钮是靠隐形标记管理的，
   标记被清掉后那些按钮就失去管理了。要清场请用 `/function ybih:reset`。
 - **不要紧贴地图原有按钮或其他参赛按钮放置**。放置和按压仍依赖视线定位；相邻按钮可能干扰登记或计分。
@@ -391,18 +352,11 @@ node --test                    # 运行 JavaScript 回归测试
 python3 -B -m unittest discover -s tests # 运行 Python 回归测试
 ```
 
-`tools/check_md.js` **不带参数时只检查 `README.md`**，另外两份文档要显式带上文件名
+`tools/check_md.js` **不带参数时只检查 `README.md`**，`ybih_memory.md` 与 `ybih_design_doc.md` 要显式带上文件名
 （`node tools/check_md.js ybih_memory.md`），否则它们不会被检查到。
 
 `tools/verify_zips.py` 校验目录编码、CRC、各版实际读取的资源与奖励回调，并比较产物与 `src/`、`tools/` 的时间戳。
 它不启动游戏；原版加载与入口检查可在本地按需执行。
-
-### 手动发布
-
-在 GitHub 的 **Actions → 构建与验包** 手动运行，或向 GitHub 推送 `v` 开头的标签触发构建。
-运行通过后，从该次运行的 **Artifacts → ybih-datapacks** 下载产物，取出其中的五个安装 ZIP，再到 **Releases** 手动创建版本并上传。安装 ZIP 本身无需解压。
-
-本地如需检查原版加载，运行 `python -B tools/smoke_minecraft.py --help` 查看选项；可复用空闲且已授权的专用测试目录，不要使用正式服务器目录。
 
 ### 项目结构
 
@@ -427,13 +381,14 @@ dist/                    构建产物，不纳入版本管理
 **不要把改动写进 `dist/`** —— 那是生成物，下次构建会被覆盖。
 源码分两处：**手写的在 `src/`，生成器在 `tools/`**，生成函数示例如下。
 
-几个函数**不在 `src/` 里**，由构建脚本生成（改它们要去 `tools/build.mjs` 的 `GENERATED` 表）：
-`player/give_buttons`、`button/tag_material`、`button/tag_face`、`button/press_tick`、
-`button/press_scan` / `press_down` / `press_up`、`button/hit_bit`、
-`button/protect_check` / `protect_scan` / `protect_restore`、
-`button/refund_pending`、`util/clear_placed_blocks`、`game/bar_value`、
-`game/showcase_view`、`game/showcase_pin`、`game/hint_scan`、`game/hint_dir_candidates`、`admin/book`、`room/benches`、
-`game/owed_bit`（超时欠账位掩码），
+几个文件**不在 `src/` 里**，由构建脚本生成（完整清单见 `tools/build.mjs` 的 `GENERATED` 表）：
+`player/give_buttons`、`player/bonus_settle`、`button/tag_material`、`button/tag_face`、
+`button/press_tick`、`button/press_scan` / `press_down` / `press_up`、`button/hit_bit`、
+`button/protect_check` / `protect_scan` / `protect_restore`、`button/refund_pending`、
+`button/fluid_check`、`util/clear_placed_blocks`、`util/border_apply`、
+`game/bar_value`、`game/owed_bit`（超时欠账位掩码）、`game/bonus_reset` / `bonus_enqueue`、
+`game/showcase_view`、`game/showcase_pin`、`game/hint_scan`、`game/hint_dir_candidates`、
+`admin/book`、`room/benches`、`tags/block/press_buttons.json`，
 以及 `config/` 下的数值选项函数。
 
 > **`press_scan` 只是个分流闸门。** 它按标记身上有没有 `ybih_pressed` 分成两条路：
@@ -459,20 +414,13 @@ Minecraft 的跨版本语法断代无法用运行时判断绕过 —— Brigadie
 | 分界 | 变化 |
 |---|---|
 | 1.19.4 | 增加隐形交互实体与 `/ride`，等待室楼梯可坐；更早版本只保留装饰 |
-| 1.20.5 | 物品 NBT → 数据组件（`CanPlaceOn:` → `can_place_on={...}`） |
-| 1.21.5 | 文本 JSON → SNBT（`clickEvent` → `click_event`） |
-| 1.21 | 目录改名（`functions/` → `function/`、`tags/blocks/` → `tags/block/`） |
 | 1.20 / 1.20.5 | 放置和按压进度在 1.20 改用位置谓词数组；1.20.5 起按压改为 `any_block_use` |
+| 1.20.5 | 物品 NBT → 数据组件（`CanPlaceOn:` → `can_place_on={...}`） |
+| 1.21 | 目录改名（`functions/` → `function/`、`tags/blocks/` → `tags/block/`） |
+| 1.21.5 | 文本 JSON → SNBT（`clickEvent` → `click_event`） |
 | 26.3 | 格式 `121.0` 启用包内覆盖层，换用单个 `match_block` 谓词并增加杨木按钮 |
 
 版本范围和各包语法由 `src/manifest.mjs` 声明，构建时生成对应内容。
-
-### 更多文档
-
-`ybih_design_doc.md`（设计文档：每个机制怎么实现的、为什么这么实现）、
-`ybih_memory.md`（开发笔记：决策记录、踩坑、改代码前必守的约定）与
-`ybih_test_checklist.txt`（按版本分层的验收清单）**只在本地保留，不纳入版本管理**
-（见 `.gitignore`），所以 GitHub 上看不到它们 —— 需要时从本地工作目录打开。
 
 ### 许可证
 
